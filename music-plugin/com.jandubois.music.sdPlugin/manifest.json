@@ -76,7 +76,7 @@
 			"Name": "Now Playing",
 			"UUID": "com.jandubois.music.now-playing",
 			"Icon": "imgs/keys/now-playing",
-			"Tooltip": "Shows the album artwork; press to bring Music to the front.",
+			"Tooltip": "Shows the album artwork; press to hide Music, or bring it to the front when it isn't.",
 			"Controllers": [
 				"Keypad"
 			],

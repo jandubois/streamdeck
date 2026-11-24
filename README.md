@@ -17,7 +17,7 @@ The **Music** key (Music.app icon, bottom-left of the Default Profile's first pa
 
 | Back | Previous | Play / Pause | Next |
 |---|---|---|---|
-| **Now Playing** (artwork; press shows Music) | **Shuffle** | **Repeat** (off → all → one) | **Favorite** |
+| **Now Playing** (artwork; press hides Music, or brings it to the front) | **Shuffle** | **Repeat** (off → all → one) | **Favorite** |
 
 Dials inside the folder:
 

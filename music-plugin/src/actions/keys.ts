@@ -65,7 +65,7 @@ export class FavoriteAction extends MusicAction {
 	}
 }
 
-/** Shows the current track's album artwork; pressing it brings Music.app to the front. */
+/** Shows the current track's album artwork; pressing it hides Music.app when frontmost, otherwise brings it to the front. */
 @action({ UUID: "com.jandubois.music.now-playing" })
 export class NowPlayingAction extends MusicAction {
 	protected override render(action: Action<Settings>, state: PlayerState): void {
@@ -73,6 +73,6 @@ export class NowPlayingAction extends MusicAction {
 	}
 
 	override onKeyDown(ev: KeyDownEvent<Settings>): Promise<void> {
-		return this.run(ev.action, music.showMusic);
+		return this.run(ev.action, music.toggleMusicVisibility);
 	}
 }

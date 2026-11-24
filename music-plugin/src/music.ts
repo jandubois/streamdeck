@@ -189,8 +189,29 @@ export async function toggleMute(): Promise<void> {
 	}
 }
 
-/** Brings Music.app to the front and selects the current track. */
-export async function showMusic(): Promise<void> {
+/**
+ * Hides Music.app if it is the frontmost app. Uses AppKit rather than System Events, so it
+ * needs no automation permission. Prints "hidden" when it hid Music.
+ */
+const HIDE_IF_FRONTMOST_SCRIPT = `ObjC.import("AppKit");
+function run() {
+	const apps = $.NSRunningApplication.runningApplicationsWithBundleIdentifier("com.apple.Music");
+	if (apps.count === 0) return "not-running";
+	const app = apps.objectAtIndex(0);
+	if (!app.active || app.hidden) return "not-frontmost";
+	app.hide;
+	return "hidden";
+}`;
+
+/**
+ * Hides Music.app when it is the frontmost app; otherwise unhides it (launching it if
+ * needed), brings it to the front, and selects the current track.
+ */
+export async function toggleMusicVisibility(): Promise<void> {
+	const { stdout } = await execFileAsync("osascript", ["-l", "JavaScript", "-e", HIDE_IF_FRONTMOST_SCRIPT]);
+	if (stdout.trim() === "hidden") {
+		return;
+	}
 	await runAppleScript(`tell application "Music"
 	activate
 	try
