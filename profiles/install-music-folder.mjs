@@ -197,8 +197,8 @@ const folderDials = Object.fromEntries(
 	Object.entries({
 		"0,0": copyDial(firstPageDials["0,0"], "c1a0e7f2-0b1d-4c3e-9f20-1a2b3c4d5e14"),
 		"1,0": copyDial(firstPageDials["1,0"], "c1a0e7f2-0b1d-4c3e-9f20-1a2b3c4d5e12"),
-		"2,0": musicAction("track-dial", "c1a0e7f2-0b1d-4c3e-9f20-1a2b3c4d5e11"),
-		"3,0": musicAction("volume-dial", "c1a0e7f2-0b1d-4c3e-9f20-1a2b3c4d5e13"),
+		"2,0": musicAction("volume-dial", "c1a0e7f2-0b1d-4c3e-9f20-1a2b3c4d5e13"),
+		"3,0": musicAction("track-dial", "c1a0e7f2-0b1d-4c3e-9f20-1a2b3c4d5e11"),
 	}).filter(([, action]) => action !== undefined),
 );
 
