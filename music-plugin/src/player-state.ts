@@ -25,9 +25,8 @@ export type PlayerState = {
 	playing: boolean;
 	shuffle: boolean;
 	repeat: RepeatMode;
-	/** Music.app's own output volume, 0–100 (independent of the system volume). */
+	/** Music.app's own output volume, 0–100 (independent of the system volume); 0 means muted. */
 	volume: number;
-	muted: boolean;
 	/** Playback position in seconds. */
 	position: number;
 	track?: Track;
@@ -41,7 +40,6 @@ export const NOT_RUNNING_STATE: PlayerState = {
 	shuffle: false,
 	repeat: "off",
 	volume: 0,
-	muted: false,
 	position: 0,
 };
 
@@ -60,7 +58,7 @@ function parseRepeat(text: string): RepeatMode {
 /**
  * Parses the output of the state query script in music.ts.
  *
- * Field order: player state, shuffle, repeat, volume, mute, then (only when there is a
+ * Field order: player state, shuffle, repeat, volume, then (only when there is a
  * current track) persistent ID, name, artist, album, duration, position, favorited.
  */
 export function parseState(output: string): PlayerState {
@@ -70,19 +68,18 @@ export function parseState(output: string): PlayerState {
 	}
 
 	const fields = text.split(FIELD_SEPARATOR);
-	const [playerState, shuffle, repeat, volume, muted] = fields;
+	const [playerState, shuffle, repeat, volume] = fields;
 	const state: PlayerState = {
 		running: true,
 		playing: playerState === "playing",
 		shuffle: shuffle === "true",
 		repeat: parseRepeat(repeat ?? ""),
 		volume: parseNumber(volume ?? ""),
-		muted: muted === "true",
 		position: 0,
 	};
 
-	if (fields.length >= 12) {
-		const [id, name, artist, album, duration, position, favorited] = fields.slice(5);
+	if (fields.length >= 11) {
+		const [id, name, artist, album, duration, position, favorited] = fields.slice(4);
 		state.position = parseNumber(position);
 		state.track = {
 			id,

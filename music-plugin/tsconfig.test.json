@@ -9,6 +9,7 @@
 	"include": [
 		"src/player-state.ts",
 		"src/accumulator.ts",
+		"src/marquee.ts",
 		"test/**/*.ts"
 	]
 }

@@ -14,7 +14,7 @@
 			"rect": [74, 10, 120, 22],
 			"font": { "size": 15, "weight": 600 },
 			"alignment": "left",
-			"text-overflow": "ellipsis"
+			"text-overflow": "fade"
 		},
 		{
 			"key": "artist",

@@ -19,7 +19,7 @@ describe("parseState", () => {
 
 	it("parses a playing track", () => {
 		const state = parseState(
-			output("playing", "true", "all", "65", "false", "34BE6891DC96C9F4", "The Great River", "Rick Wakeman",
+			output("playing", "true", "all", "65", "34BE6891DC96C9F4", "The Great River", "Rick Wakeman",
 				"Songs of Middle Earth", "310.882995605469", "72.444999694824", "true"),
 		);
 		assert.deepEqual(state, {
@@ -28,7 +28,6 @@ describe("parseState", () => {
 			shuffle: true,
 			repeat: "all",
 			volume: 65,
-			muted: false,
 			position: 72.444999694824,
 			track: {
 				id: "34BE6891DC96C9F4",
@@ -42,26 +41,26 @@ describe("parseState", () => {
 	});
 
 	it("parses state without a current track", () => {
-		const state = parseState(output("stopped", "false", "off", "100", "true"));
+		const state = parseState(output("stopped", "false", "off", "0"));
 		assert.equal(state.running, true);
 		assert.equal(state.playing, false);
-		assert.equal(state.muted, true);
+		assert.equal(state.volume, 0);
 		assert.equal(state.track, undefined);
 		assert.equal(state.position, 0);
 	});
 
 	it("treats paused as not playing", () => {
-		assert.equal(parseState(output("paused", "false", "off", "50", "false")).playing, false);
+		assert.equal(parseState(output("paused", "false", "off", "50")).playing, false);
 	});
 
 	it("parses repeat one, and unknown repeat values as off", () => {
-		assert.equal(parseState(output("paused", "false", "one", "50", "false")).repeat, "one");
-		assert.equal(parseState(output("paused", "false", "bogus", "50", "false")).repeat, "off");
+		assert.equal(parseState(output("paused", "false", "one", "50")).repeat, "one");
+		assert.equal(parseState(output("paused", "false", "bogus", "50")).repeat, "off");
 	});
 
 	it("parses numbers formatted with a comma decimal separator", () => {
 		const state = parseState(
-			output("playing", "false", "off", "50", "false", "ID", "Name", "Artist", "Album", "310,5", "72,25", "false"),
+			output("playing", "false", "off", "50", "ID", "Name", "Artist", "Album", "310,5", "72,25", "false"),
 		);
 		assert.equal(state.track?.duration, 310.5);
 		assert.equal(state.position, 72.25);
@@ -70,7 +69,7 @@ describe("parseState", () => {
 	it("keeps separator-free punctuation in track names intact", () => {
 		const name = "Track | with, odd: characters\ttab";
 		const state = parseState(
-			output("playing", "false", "off", "50", "false", "ID", name, "Artist", "Album", "10", "1", "false"),
+			output("playing", "false", "off", "50", "ID", name, "Artist", "Album", "10", "1", "false"),
 		);
 		assert.equal(state.track?.name, name);
 	});

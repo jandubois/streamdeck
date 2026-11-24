@@ -18,8 +18,10 @@ type Settings = Record<string, never>;
  */
 export abstract class MusicAction extends SingletonAction<Settings> {
 	private readonly unsubscribers = new Map<string, () => void>();
-	/** Last image or feedback sent per action instance, so polling doesn't resend identical content every second. */
-	private readonly lastRendered = new Map<string, string>();
+	/** Last key image sent per action instance, so polling doesn't resend identical images every second. */
+	private readonly lastImage = new Map<string, string>();
+	/** Last value sent per touch strip layout item, per action instance; only changed items are resent. */
+	private readonly lastFeedback = new Map<string, Map<string, string>>();
 
 	override onWillAppear(ev: WillAppearEvent<Settings>): void {
 		const action = ev.action;
@@ -37,31 +39,44 @@ export abstract class MusicAction extends SingletonAction<Settings> {
 	private stopRendering(actionId: string): void {
 		this.unsubscribers.get(actionId)?.();
 		this.unsubscribers.delete(actionId);
-		this.lastRendered.delete(actionId);
+		this.lastImage.delete(actionId);
+		this.lastFeedback.delete(actionId);
 	}
 
 	/** Updates the action's appearance for the given state; actions with a fixed icon keep the default no-op. */
 	protected render(_action: Action<Settings>, _state: PlayerState): void {}
 
 	protected showImage(action: Action<Settings>, image: string): void {
-		if (action.isKey() && this.markRendered(action.id, image)) {
+		if (action.isKey() && this.lastImage.get(action.id) !== image) {
+			this.lastImage.set(action.id, image);
 			void action.setImage(image);
 		}
 	}
 
+	/**
+	 * Updates touch strip layout items, sending only items whose value changed; this keeps
+	 * e.g. the album artwork from being resent every time the progress bar moves.
+	 */
 	protected showFeedback(action: Action<Settings>, feedback: FeedbackPayload): void {
-		if (action.isDial() && this.markRendered(action.id, JSON.stringify(feedback))) {
-			void action.setFeedback(feedback);
+		if (!action.isDial()) {
+			return;
 		}
-	}
-
-	/** Records what is being rendered; returns false when it is identical to what is already shown. */
-	private markRendered(actionId: string, content: string): boolean {
-		if (this.lastRendered.get(actionId) === content) {
-			return false;
+		let shown = this.lastFeedback.get(action.id);
+		if (!shown) {
+			shown = new Map();
+			this.lastFeedback.set(action.id, shown);
 		}
-		this.lastRendered.set(actionId, content);
-		return true;
+		const changed: FeedbackPayload = {};
+		for (const [key, value] of Object.entries(feedback)) {
+			const serialized = JSON.stringify(value);
+			if (shown.get(key) !== serialized) {
+				shown.set(key, serialized);
+				changed[key] = value;
+			}
+		}
+		if (Object.keys(changed).length > 0) {
+			void action.setFeedback(changed);
+		}
 	}
 
 	/** Runs a Music.app command, shows an alert on the action if it fails, then refreshes all actions. */

@@ -23,7 +23,9 @@ Dials inside the folder:
 
 1. **Brightness** and 2. **System Volume**: copies of the first page's dials, so they stay the same everywhere.
 3. **Track**: touch strip shows artwork, title, artist, time, and progress. Rotate to seek 5 s per tick; push or tap to play/pause.
-4. **Music Volume**: Music.app's own volume slider. Push or tap toggles Music's mute.
+4. **Music Volume**: Music.app's own volume slider. Push or tap mutes (sets Music's volume to 0) and restores the previous volume; Music.app's own mute can't be set via AppleScript (error 9038).
+
+Titles too long for the touch strip scroll like a marquee. Whether a title fits is measured in the system font the touch strip uses.
 
 Keys and the touch strip reflect Music.app's live state (polled once per second, only while the folder is open). Commands other than Play / Pause and Now Playing do nothing when Music.app isn't running, rather than launching it.
 

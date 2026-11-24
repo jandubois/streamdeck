@@ -31,7 +31,7 @@ end if`;
 const STATE_SCRIPT = `if application "Music" is not running then return "${NOT_RUNNING}"
 set sep to character id 31
 tell application "Music"
-	set fields to {player state as text, shuffle enabled as text, song repeat as text, sound volume as text, mute as text}
+	set fields to {player state as text, shuffle enabled as text, song repeat as text, sound volume as text}
 	try
 		set t to current track
 		set end of fields to persistent ID of t
@@ -87,6 +87,32 @@ export async function getArtwork(): Promise<string | undefined> {
 	}
 }
 
+const TEXT_WIDTH_SCRIPT = `ObjC.import("AppKit");
+function run(argv) {
+	const font = $.NSFont.systemFontOfSizeWeight(parseFloat(argv[1]), parseFloat(argv[2]));
+	const attributes = $.NSDictionary.dictionaryWithObjectForKey(font, $.NSFontAttributeName);
+	return $.NSString.alloc.initWithString(argv[0]).sizeWithAttributes(attributes).width;
+}`;
+
+/**
+ * Measures how wide `text` renders in the macOS system font, which is the font Stream Deck
+ * uses on the touch strip. `weight` is an NSFont weight (-1 to 1; semibold is 0.3).
+ */
+export async function textWidth(text: string, size: number, weight: number): Promise<number> {
+	const { stdout } = await execFileAsync("osascript", [
+		"-l",
+		"JavaScript",
+		"-e",
+		TEXT_WIDTH_SCRIPT,
+		// Ends option parsing, so titles starting with "-" aren't taken as osascript flags.
+		"--",
+		text,
+		String(size),
+		String(weight),
+	]);
+	return Number.parseFloat(stdout);
+}
+
 export async function playPause(): Promise<void> {
 	await runAppleScript(`tell application "Music" to playpause`);
 }
@@ -130,8 +156,37 @@ export async function changeVolumeBy(amount: number): Promise<void> {
 	await runAppleScript(whenRunning(`set sound volume to (sound volume + (${amount}))`));
 }
 
+/** Volume to restore when unmuting; set when muting. */
+let volumeBeforeMute: number | undefined;
+
+/** Volume to unmute to when the volume was already 0 before any mute. */
+const DEFAULT_UNMUTE_VOLUME = 50;
+
+/**
+ * Mutes Music.app by setting its volume to 0, remembering the previous volume, or restores
+ * that volume when it is already 0. Music.app's own "mute" property can't be used: setting
+ * it to true fails with error 9038.
+ */
+const TOGGLE_MUTE_SCRIPT = `on run argv
+	if application "Music" is not running then return ""
+	tell application "Music"
+		set previous to sound volume
+		if previous > 0 then
+			set sound volume to 0
+		else
+			set sound volume to (item 1 of argv as integer)
+		end if
+		return previous
+	end tell
+end run`;
+
 export async function toggleMute(): Promise<void> {
-	await runAppleScript(whenRunning("set mute to not mute"));
+	const previous = Number.parseInt(
+		await runAppleScript(TOGGLE_MUTE_SCRIPT, String(volumeBeforeMute ?? DEFAULT_UNMUTE_VOLUME)),
+	);
+	if (previous > 0) {
+		volumeBeforeMute = previous;
+	}
 }
 
 /** Brings Music.app to the front and selects the current track. */
