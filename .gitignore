@@ -1,0 +1,6 @@
+node_modules/
+music-plugin/*.sdPlugin/bin/
+music-plugin/*.sdPlugin/logs/
+*.streamDeckPlugin
+.DS_Store
+music-plugin/build-test/

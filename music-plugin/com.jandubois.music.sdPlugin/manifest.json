@@ -1,0 +1,184 @@
+{
+	"$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+	"UUID": "com.jandubois.music",
+	"Name": "Music",
+	"Version": "1.0.0.0",
+	"Author": "Jan Dubois",
+	"Description": "Controls Apple Music (Music.app): playback, shuffle, repeat, favorites, seeking, and volume.",
+	"Category": "Music",
+	"CategoryIcon": "imgs/plugin/category-icon",
+	"Icon": "imgs/plugin/marketplace",
+	"CodePath": "bin/plugin.js",
+	"SDKVersion": 3,
+	"Software": {
+		"MinimumVersion": "7.1"
+	},
+	"OS": [
+		{
+			"Platform": "mac",
+			"MinimumVersion": "13"
+		}
+	],
+	"Nodejs": {
+		"Version": "20",
+		"Debug": "enabled"
+	},
+	"Actions": [
+		{
+			"Name": "Play / Pause",
+			"UUID": "com.jandubois.music.play-pause",
+			"Icon": "imgs/keys/play",
+			"Tooltip": "Toggles playback in Music.",
+			"Controllers": [
+				"Keypad"
+			],
+			"UserTitleEnabled": false,
+			"States": [
+				{
+					"Image": "imgs/keys/play",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Previous",
+			"UUID": "com.jandubois.music.previous",
+			"Icon": "imgs/keys/previous",
+			"Tooltip": "Restarts the track, or goes to the previous track when near the start.",
+			"Controllers": [
+				"Keypad"
+			],
+			"UserTitleEnabled": false,
+			"States": [
+				{
+					"Image": "imgs/keys/previous",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Next",
+			"UUID": "com.jandubois.music.next",
+			"Icon": "imgs/keys/next",
+			"Tooltip": "Skips to the next track.",
+			"Controllers": [
+				"Keypad"
+			],
+			"UserTitleEnabled": false,
+			"States": [
+				{
+					"Image": "imgs/keys/next",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Now Playing",
+			"UUID": "com.jandubois.music.now-playing",
+			"Icon": "imgs/keys/now-playing",
+			"Tooltip": "Shows the album artwork; press to bring Music to the front.",
+			"Controllers": [
+				"Keypad"
+			],
+			"UserTitleEnabled": false,
+			"States": [
+				{
+					"Image": "imgs/keys/now-playing",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Shuffle",
+			"UUID": "com.jandubois.music.shuffle",
+			"Icon": "imgs/keys/shuffle-off",
+			"Tooltip": "Toggles shuffle.",
+			"Controllers": [
+				"Keypad"
+			],
+			"UserTitleEnabled": false,
+			"States": [
+				{
+					"Image": "imgs/keys/shuffle-off",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Repeat",
+			"UUID": "com.jandubois.music.repeat",
+			"Icon": "imgs/keys/repeat-off",
+			"Tooltip": "Cycles repeat: off, all, one.",
+			"Controllers": [
+				"Keypad"
+			],
+			"UserTitleEnabled": false,
+			"States": [
+				{
+					"Image": "imgs/keys/repeat-off",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Favorite",
+			"UUID": "com.jandubois.music.favorite",
+			"Icon": "imgs/keys/favorite-off",
+			"Tooltip": "Favorites or unfavorites the current track.",
+			"Controllers": [
+				"Keypad"
+			],
+			"UserTitleEnabled": false,
+			"States": [
+				{
+					"Image": "imgs/keys/favorite-off",
+					"ShowTitle": false
+				}
+			]
+		},
+		{
+			"Name": "Track",
+			"UUID": "com.jandubois.music.track-dial",
+			"Icon": "imgs/keys/now-playing",
+			"Tooltip": "Shows the current track; rotate to seek.",
+			"Controllers": [
+				"Encoder"
+			],
+			"Encoder": {
+				"layout": "layouts/track.json",
+				"TriggerDescription": {
+					"Rotate": "Seek",
+					"Push": "Play / Pause",
+					"Touch": "Play / Pause"
+				}
+			},
+			"States": [
+				{
+					"Image": "imgs/keys/now-playing"
+				}
+			]
+		},
+		{
+			"Name": "Music Volume",
+			"UUID": "com.jandubois.music.volume-dial",
+			"Icon": "imgs/keys/volume",
+			"Tooltip": "Music.app's own volume, independent of the system volume.",
+			"Controllers": [
+				"Encoder"
+			],
+			"Encoder": {
+				"layout": "$B1",
+				"TriggerDescription": {
+					"Rotate": "Volume",
+					"Push": "Mute",
+					"Touch": "Mute"
+				}
+			},
+			"States": [
+				{
+					"Image": "imgs/keys/volume"
+				}
+			]
+		}
+	]
+}

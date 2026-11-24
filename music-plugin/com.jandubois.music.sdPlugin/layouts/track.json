@@ -1,0 +1,47 @@
+{
+	"$schema": "https://schemas.elgato.com/streamdeck/plugins/layout.json",
+	"id": "com.jandubois.music.track",
+	"controller": "Encoder",
+	"items": [
+		{
+			"key": "art",
+			"type": "pixmap",
+			"rect": [8, 10, 58, 58]
+		},
+		{
+			"key": "track",
+			"type": "text",
+			"rect": [74, 10, 120, 22],
+			"font": { "size": 15, "weight": 600 },
+			"alignment": "left",
+			"text-overflow": "ellipsis"
+		},
+		{
+			"key": "artist",
+			"type": "text",
+			"rect": [74, 32, 120, 18],
+			"font": { "size": 13, "weight": 400 },
+			"color": "#b0b0b0",
+			"alignment": "left",
+			"text-overflow": "ellipsis"
+		},
+		{
+			"key": "time",
+			"type": "text",
+			"rect": [74, 52, 120, 16],
+			"font": { "size": 12, "weight": 400 },
+			"color": "#b0b0b0",
+			"alignment": "left"
+		},
+		{
+			"key": "progress",
+			"type": "bar",
+			"rect": [8, 78, 184, 8],
+			"value": 0,
+			"subtype": 0,
+			"border_w": 0,
+			"bar_bg_c": "#3a3a3c",
+			"bar_fill_c": "#fa2d48"
+		}
+	]
+}
