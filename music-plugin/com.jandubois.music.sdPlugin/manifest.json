@@ -205,7 +205,7 @@
 		{
 			"Name": "Display Brightness",
 			"UUID": "com.jandubois.music.brightness-dial",
-			"Icon": "imgs/keys/brightness",
+			"Icon": "imgs/keys/appearance-light",
 			"Tooltip": "Brightness of the main display, with the level on the touch strip; push toggles light/dark mode.",
 			"Controllers": [
 				"Encoder"
@@ -220,7 +220,7 @@
 			},
 			"States": [
 				{
-					"Image": "imgs/keys/brightness"
+					"Image": "imgs/keys/appearance-light"
 				}
 			]
 		}

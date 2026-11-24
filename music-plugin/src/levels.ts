@@ -5,10 +5,12 @@ export type VolumeState = {
 	muted: boolean;
 };
 
-/** Display brightness of the main display. */
+/** Display brightness of the main display, and the system appearance. */
 export type BrightnessState = {
 	/** 0–100, or undefined before the first successful read. */
 	brightness?: number;
+	/** Whether macOS is in dark mode; undefined before the first successful read. */
+	dark?: boolean;
 };
 
 /** Separator between volume and mute in the volume query output. */
@@ -24,8 +26,12 @@ export function parseVolume(output: string): VolumeState {
 	};
 }
 
-/** Parses the brightness percentage printed by the display-brightness helper. */
+/** Parses "<brightness percentage> <light|dark>" printed by the display-brightness helper. */
 export function parseBrightness(output: string): BrightnessState {
-	const parsed = Number.parseInt(output.trim(), 10);
-	return { brightness: Number.isFinite(parsed) ? parsed : undefined };
+	const [brightness, appearance] = output.trim().split(" ");
+	const parsed = Number.parseInt(brightness, 10);
+	return {
+		brightness: Number.isFinite(parsed) ? parsed : undefined,
+		dark: appearance === "dark" ? true : appearance === "light" ? false : undefined,
+	};
 }

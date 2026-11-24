@@ -3,8 +3,9 @@
 // to read the current brightness; macOS has no public API or scripting command for it.
 //
 // Usage:
-//   display-brightness              prints the brightness, 0–100
-//   display-brightness change <n>   adds n (may be negative), clamped to 0–100; prints the result
+//   display-brightness              prints the brightness (0–100) and the appearance ("light" or "dark")
+//   display-brightness change <n>   adds n (may be negative) to the brightness, clamped to 0–100,
+//                                   then prints the same as above
 import CoreGraphics
 import Foundation
 
@@ -35,10 +36,17 @@ func readPercent() -> Double {
 	return Double(value) * 100
 }
 
+/** Prints the brightness and appearance, e.g. "75 dark". */
+func printState() {
+	// The global AppleInterfaceStyle preference is "Dark" in dark mode and absent in light mode.
+	let appearance = UserDefaults.standard.string(forKey: "AppleInterfaceStyle") == "Dark" ? "dark" : "light"
+	print("\(Int(readPercent().rounded())) \(appearance)")
+}
+
 let arguments = CommandLine.arguments.dropFirst()
 switch arguments.first {
 case nil:
-	print(Int(readPercent().rounded()))
+	printState()
 case "change":
 	guard arguments.count == 2, let delta = Double(arguments.last!) else {
 		fail("usage: display-brightness change <percent>")
@@ -48,7 +56,7 @@ case "change":
 	if status != 0 {
 		fail("setting brightness failed with status \(status)")
 	}
-	print(Int(readPercent().rounded()))
+	printState()
 default:
 	fail("unknown command \(arguments.first!)")
 }

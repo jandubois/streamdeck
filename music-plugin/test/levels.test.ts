@@ -15,12 +15,13 @@ describe("parseVolume", () => {
 });
 
 describe("parseBrightness", () => {
-	it("parses the helper's percentage", () => {
-		assert.deepEqual(parseBrightness("75\n"), { brightness: 75 });
-		assert.deepEqual(parseBrightness("0\n"), { brightness: 0 });
+	it("parses the helper's percentage and appearance", () => {
+		assert.deepEqual(parseBrightness("75 dark\n"), { brightness: 75, dark: true });
+		assert.deepEqual(parseBrightness("0 light\n"), { brightness: 0, dark: false });
 	});
 
-	it("reports no brightness for unexpected output", () => {
-		assert.deepEqual(parseBrightness(""), { brightness: undefined });
+	it("reports no brightness or appearance for unexpected output", () => {
+		assert.deepEqual(parseBrightness(""), { brightness: undefined, dark: undefined });
+		assert.deepEqual(parseBrightness("75 dim\n"), { brightness: 75, dark: undefined });
 	});
 });

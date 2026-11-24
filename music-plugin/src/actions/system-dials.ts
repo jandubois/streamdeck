@@ -44,8 +44,8 @@ export class SystemVolumeDialAction extends PolledAction<VolumeState> {
 }
 
 /**
- * Brightness of the main display, shown on the touch strip. Pushing the dial or tapping
- * the strip switches between light and dark mode.
+ * Brightness of the main display, shown on the touch strip, with a sun or moon icon for
+ * light or dark mode. Pushing the dial or tapping the strip switches between the two.
  */
 @action({ UUID: "com.jandubois.music.brightness-dial" })
 export class BrightnessDialAction extends PolledAction<BrightnessState> {
@@ -53,7 +53,8 @@ export class BrightnessDialAction extends PolledAction<BrightnessState> {
 	private readonly brightness = levelAdjuster(displayBrightness, (state) => state.brightness, changeBrightnessBy);
 
 	protected override render(action: Action<Settings>, state: BrightnessState): void {
-		this.showFeedback(action, levelFeedback("Brightness", "brightness", this.brightness.displayed(state)));
+		const icon = state.dark ? "appearance-dark" : "appearance-light";
+		this.showFeedback(action, levelFeedback("Brightness", icon, this.brightness.displayed(state)));
 	}
 
 	override onDialRotate(ev: DialRotateEvent<Settings>): void {
