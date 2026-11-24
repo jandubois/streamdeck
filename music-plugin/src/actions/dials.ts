@@ -8,17 +8,16 @@ import streamDeck, {
 	type WillDisappearEvent,
 } from "@elgato/streamdeck";
 
-import { Accumulator } from "../accumulator";
 import { marqueeFrame } from "../marquee";
 import * as music from "../music";
-import { errorMessage, nowPlaying } from "../now-playing";
+import { nowPlaying } from "../now-playing";
 import { formatTime, type PlayerState, progressPercent } from "../player-state";
+import { errorMessage } from "../poller";
+import { dialAccumulator, LEVEL_PER_TICK, levelFeedback } from "./dial-helpers";
 import { MusicAction } from "./music-action";
-
-type Settings = Record<string, never>;
+import type { Settings } from "./polled-action";
 
 const SEEK_SECONDS_PER_TICK = 5;
-const VOLUME_PER_TICK = 2;
 
 /** Width and font of the "track" item in layouts/track.json; titles wider than this scroll. */
 const TITLE_WIDTH = 120;
@@ -34,17 +33,6 @@ type TitleMarquee = {
 	timer?: NodeJS.Timeout;
 };
 
-/** Accumulator that applies a Music.app command for the summed dial ticks, then refreshes the display. */
-function dialAccumulator(apply: (amount: number) => Promise<void>): Accumulator {
-	return new Accumulator(
-		async (amount) => {
-			await apply(amount);
-			await nowPlaying.refresh();
-		},
-		(error) => streamDeck.logger.error(`Music dial command failed: ${errorMessage(error)}`),
-	);
-}
-
 /**
  * Touch strip shows artwork, title, artist, and progress; titles too long to fit scroll
  * like a marquee. Rotating seeks within the track; pushing the dial or tapping the strip
@@ -52,7 +40,7 @@ function dialAccumulator(apply: (amount: number) => Promise<void>): Accumulator 
  */
 @action({ UUID: "com.jandubois.music.track-dial" })
 export class TrackDialAction extends MusicAction {
-	private readonly seek = dialAccumulator(music.seekBy);
+	private readonly seek = dialAccumulator(nowPlaying, music.seekBy);
 	private readonly marquees = new Map<string, TitleMarquee>();
 
 	override onWillAppear(ev: WillAppearEvent<Settings>): void {
@@ -125,20 +113,18 @@ export class TrackDialAction extends MusicAction {
  */
 @action({ UUID: "com.jandubois.music.volume-dial" })
 export class VolumeDialAction extends MusicAction {
-	private readonly volume = dialAccumulator(music.changeVolumeBy);
+	private readonly volume = dialAccumulator(nowPlaying, music.changeVolumeBy);
 
 	protected override render(action: Action<Settings>, state: PlayerState): void {
 		const muted = state.running && state.volume === 0;
-		this.showFeedback(action, {
-			title: "Music Volume",
-			icon: `imgs/keys/${muted ? "volume-muted" : "volume"}.svg`,
-			value: !state.running ? "–" : muted ? "Muted" : `${Math.round(state.volume)}%`,
-			indicator: state.volume,
-		});
+		this.showFeedback(
+			action,
+			levelFeedback("Music Volume", muted ? "volume-muted" : "volume", state.running ? state.volume : undefined, muted),
+		);
 	}
 
 	override onDialRotate(ev: DialRotateEvent<Settings>): void {
-		this.volume.add(ev.payload.ticks * VOLUME_PER_TICK);
+		this.volume.add(ev.payload.ticks * LEVEL_PER_TICK);
 	}
 
 	override onDialDown(ev: DialDownEvent<Settings>): Promise<void> {

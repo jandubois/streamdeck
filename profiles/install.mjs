@@ -1,18 +1,22 @@
 #!/usr/bin/env node
-// Installs (or updates) the "Music" folder in a Stream Deck profile: a key on the profile's
-// first page opens a folder holding the Music plugin's keys and dials, with a back key in
-// the top-left corner like Stream Deck's own folders.
+// Installs the plugin's actions into a Stream Deck profile:
 //
-// Dials 1 and 2 inside the folder are copies of dials 1 and 2 on the first page, so they keep
-// working the same way (brightness and system volume) while the folder is open.
+// - Dials 1 and 2 on every page and folder become the plugin's Display Brightness and
+//   System Volume dials, which show the current level on the touch strip. A slot is only
+//   replaced when it is empty or holds Stream Deck's built-in brightness or system volume
+//   dial; anything else is left alone and reported.
+// - A key on the first page opens the "Music" folder, which holds the Music keys and dials,
+//   with a back key in the top-left corner like Stream Deck's own folders.
 //
-// Stream Deck must be quit first: it keeps profiles in memory and would overwrite the change.
+// Re-running updates everything in place. Stream Deck must be quit first: it keeps
+// profiles in memory and would overwrite the change.
 //
-// Usage: node profiles/install-music-folder.mjs [--profile "Default Profile"] [--key 0,1]
+// Usage: node profiles/install.mjs [--profile "Default Profile"] [--key 0,1]
 //   --key is the "column,row" of the folder key on the first page; ignored when the folder
 //   key already exists (it stays wherever it is).
 
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -23,13 +27,18 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const profilesRoot = path.join(homedir(), "Library/Application Support/com.elgato.StreamDeck/ProfilesV3");
 const pluginManifest = readJson(path.join(here, "../music-plugin/com.jandubois.music.sdPlugin/manifest.json"));
 
-// Fixed IDs make reinstalling update the same folder instead of creating another one.
+// A fixed folder ID makes reinstalling update the same folder instead of creating another one.
 const FOLDER_ID = "2e8d4c1b-7a3f-4b6e-9d05-8c1a2b3e4f60";
-const FOLDER_KEY_ACTION_ID = "c1a0e7f2-0b1d-4c3e-9f20-1a2b3c4d5e00";
 const FOLDER_ICON = "Images/MUSICFOLDERICON.png";
 const OPEN_FOLDER_UUID = "com.elgato.streamdeck.profile.openchild";
 /** Music.app's own icon, converted for the folder key at install time. */
 const MUSIC_APP_ICON = "/System/Applications/Music.app/Contents/Resources/AppIcon.icns";
+
+const BRIGHTNESS_DIAL = "brightness-dial";
+const SYSTEM_VOLUME_DIAL = "system-volume-dial";
+
+/** Dial slots that show brightness and system volume on every page. */
+const LEVEL_DIALS = { "0,0": BRIGHTNESS_DIAL, "1,0": SYSTEM_VOLUME_DIAL };
 
 const { values: options } = parseArgs({
 	options: {
@@ -54,6 +63,15 @@ function streamDeckIsRunning() {
 	} catch {
 		return false;
 	}
+}
+
+/**
+ * Every placed action needs its own ActionID. Deriving it from the page and slot keeps IDs
+ * unique and stable across reinstalls.
+ */
+function actionId(pageId, slot) {
+	const hex = createHash("sha256").update(`${pageId}/${slot}`).digest("hex");
+	return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
 }
 
 /** Page directories are named with the upper-case page UUID; manifests reference them in lower case. */
@@ -82,8 +100,8 @@ function controller(page, type) {
 	return found;
 }
 
-/** An action provided by the Music plugin; `id` is the action UUID suffix after the plugin UUID. */
-function musicAction(id, actionId) {
+/** An action provided by the plugin; `id` is the action UUID suffix after the plugin UUID. */
+function pluginAction(id, actionId) {
 	const uuid = `${pluginManifest.UUID}.${id}`;
 	const declaration = pluginManifest.Actions.find((a) => a.UUID === uuid);
 	if (!declaration) {
@@ -116,9 +134,9 @@ function backKey(actionId) {
 	};
 }
 
-function folderKey() {
+function folderKey(actionId) {
 	return {
-		ActionID: FOLDER_KEY_ACTION_ID,
+		ActionID: actionId,
 		LinkedTitle: true,
 		Name: "Create Folder",
 		Plugin: { Name: "Create Folder", UUID: OPEN_FOLDER_UUID, Version: "1.0" },
@@ -143,9 +161,31 @@ function folderKey() {
 	};
 }
 
-/** Copy of a first-page dial for use inside the folder; each placed action needs its own ActionID. */
-function copyDial(dial, actionId) {
-	return dial ? { ...structuredClone(dial), ActionID: actionId } : undefined;
+/** Whether a dial slot may be taken over by a level dial: empty, a built-in brightness/volume dial, or already ours. */
+function isReplaceableLevelDial(action) {
+	if (!action) {
+		return true;
+	}
+	if (action.UUID.startsWith(`${pluginManifest.UUID}.`)) {
+		return true;
+	}
+	if (action.UUID === "com.elgato.streamdeck.system.multimedia" && action.Settings?.actionIdx === 18) {
+		return true; // System volume
+	}
+	return action.UUID === "com.elgato.streamdeck.system.hotkey" && action.States?.[0]?.Title === "Brightness";
+}
+
+/** Puts the brightness and system volume dials on a page; returns the slots that were left alone. */
+function installLevelDials(pageId, dials) {
+	const skipped = [];
+	for (const [slot, id] of Object.entries(LEVEL_DIALS)) {
+		if (isReplaceableLevelDial(dials[slot])) {
+			dials[slot] = pluginAction(id, actionId(pageId, `dial ${slot}`));
+		} else {
+			skipped.push(`dial ${slot} ("${dials[slot].Name}")`);
+		}
+	}
+	return skipped;
 }
 
 /** Returns the position of the key that opens the Music folder, placing it at `requested` if there is none yet. */
@@ -162,57 +202,71 @@ function folderKeyPosition(keys, requested) {
 	return requested;
 }
 
+function musicFolderPage() {
+	const id = (slot) => actionId(FOLDER_ID, slot);
+	// Keys are addressed "column,row" (4 columns × 2 rows); dials "column,0".
+	const keys = {
+		"0,0": backKey(id("key 0,0")),
+		"1,0": pluginAction("previous", id("key 1,0")),
+		"2,0": pluginAction("play-pause", id("key 2,0")),
+		"3,0": pluginAction("next", id("key 3,0")),
+		"0,1": pluginAction("now-playing", id("key 0,1")),
+		"1,1": pluginAction("shuffle", id("key 1,1")),
+		"2,1": pluginAction("repeat", id("key 2,1")),
+		"3,1": pluginAction("favorite", id("key 3,1")),
+	};
+	const dials = {
+		"2,0": pluginAction("volume-dial", id("dial 2,0")),
+		"3,0": pluginAction("track-dial", id("dial 3,0")),
+	};
+	installLevelDials(FOLDER_ID, dials);
+	return {
+		Controllers: [
+			{ Actions: keys, Type: "Keypad" },
+			{ Actions: dials, Type: "Encoder" },
+		],
+		Icon: "",
+		Name: "",
+	};
+}
+
 if (streamDeckIsRunning()) {
 	fail("quit Stream Deck first; it would overwrite the change");
 }
 
 const profileDir = findProfileDir(options.profile);
 const profileManifest = readJson(path.join(profileDir, "manifest.json"));
-const firstPageDir = pageDir(profileDir, profileManifest.Pages.Pages[0]);
+const firstPageId = profileManifest.Pages.Pages[0];
+
+// The Music folder and the key opening it on the first page.
+const folderDir = pageDir(profileDir, FOLDER_ID);
+mkdirSync(path.join(folderDir, "Images"), { recursive: true });
+writeFileSync(path.join(folderDir, "manifest.json"), JSON.stringify(musicFolderPage()));
+
+const firstPageDir = pageDir(profileDir, firstPageId);
 const firstPage = readJson(path.join(firstPageDir, "manifest.json"));
 const firstPageKeys = controller(firstPage, "Keypad").Actions;
-const firstPageDials = controller(firstPage, "Encoder").Actions;
-
 const position = folderKeyPosition(firstPageKeys, options.key);
-firstPageKeys[position] = folderKey();
+firstPageKeys[position] = folderKey(actionId(firstPageId, `key ${position}`));
 mkdirSync(path.join(firstPageDir, "Images"), { recursive: true });
 execFileSync("sips", ["-s", "format", "png", "-Z", "144", MUSIC_APP_ICON, "--out", path.join(firstPageDir, FOLDER_ICON)], {
 	stdio: "ignore",
 });
 writeFileSync(path.join(firstPageDir, "manifest.json"), JSON.stringify(firstPage));
+console.log(`Music folder: key ${position} on the first page opens it.`);
 
-// Keys are addressed "column,row" (4 columns × 2 rows); dials "column,0".
-const folderKeys = {
-	"0,0": backKey("c1a0e7f2-0b1d-4c3e-9f20-1a2b3c4d5e10"),
-	"1,0": musicAction("previous", "c1a0e7f2-0b1d-4c3e-9f20-1a2b3c4d5e01"),
-	"2,0": musicAction("play-pause", "c1a0e7f2-0b1d-4c3e-9f20-1a2b3c4d5e02"),
-	"3,0": musicAction("next", "c1a0e7f2-0b1d-4c3e-9f20-1a2b3c4d5e03"),
-	"0,1": musicAction("now-playing", "c1a0e7f2-0b1d-4c3e-9f20-1a2b3c4d5e04"),
-	"1,1": musicAction("shuffle", "c1a0e7f2-0b1d-4c3e-9f20-1a2b3c4d5e05"),
-	"2,1": musicAction("repeat", "c1a0e7f2-0b1d-4c3e-9f20-1a2b3c4d5e06"),
-	"3,1": musicAction("favorite", "c1a0e7f2-0b1d-4c3e-9f20-1a2b3c4d5e07"),
-};
-
-const folderDials = Object.fromEntries(
-	Object.entries({
-		"0,0": copyDial(firstPageDials["0,0"], "c1a0e7f2-0b1d-4c3e-9f20-1a2b3c4d5e14"),
-		"1,0": copyDial(firstPageDials["1,0"], "c1a0e7f2-0b1d-4c3e-9f20-1a2b3c4d5e12"),
-		"2,0": musicAction("volume-dial", "c1a0e7f2-0b1d-4c3e-9f20-1a2b3c4d5e13"),
-		"3,0": musicAction("track-dial", "c1a0e7f2-0b1d-4c3e-9f20-1a2b3c4d5e11"),
-	}).filter(([, action]) => action !== undefined),
-);
-
-const folderPage = {
-	Controllers: [
-		{ Actions: folderKeys, Type: "Keypad" },
-		{ Actions: folderDials, Type: "Encoder" },
-	],
-	Icon: "",
-	Name: "",
-};
-
-const folderDir = pageDir(profileDir, FOLDER_ID);
-mkdirSync(path.join(folderDir, "Images"), { recursive: true });
-writeFileSync(path.join(folderDir, "manifest.json"), JSON.stringify(folderPage));
-
-console.log(`Installed Music folder in "${options.profile}": key ${position} on the first page opens it.`);
+// Brightness and system volume dials on every other page and folder.
+for (const entry of readdirSync(path.join(profileDir, "Profiles"))) {
+	const pageId = entry.toLowerCase();
+	if (pageId === FOLDER_ID) {
+		continue;
+	}
+	const manifestPath = path.join(profileDir, "Profiles", entry, "manifest.json");
+	const page = readJson(manifestPath);
+	const skipped = installLevelDials(pageId, controller(page, "Encoder").Actions);
+	writeFileSync(manifestPath, JSON.stringify(page));
+	if (skipped.length > 0) {
+		console.log(`Page ${entry}: left ${skipped.join(" and ")} in place.`);
+	}
+}
+console.log("Brightness and system volume dials installed on all pages.");

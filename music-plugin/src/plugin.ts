@@ -10,6 +10,7 @@ import {
 	RepeatAction,
 	ShuffleAction,
 } from "./actions/keys";
+import { BrightnessDialAction, SystemVolumeDialAction } from "./actions/system-dials";
 
 streamDeck.logger.setLevel("info");
 
@@ -22,5 +23,7 @@ streamDeck.actions.registerAction(new FavoriteAction());
 streamDeck.actions.registerAction(new NowPlayingAction());
 streamDeck.actions.registerAction(new TrackDialAction());
 streamDeck.actions.registerAction(new VolumeDialAction());
+streamDeck.actions.registerAction(new SystemVolumeDialAction());
+streamDeck.actions.registerAction(new BrightnessDialAction());
 
 streamDeck.connect();

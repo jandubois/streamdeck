@@ -4,7 +4,7 @@
 	"Name": "Music",
 	"Version": "1.0.0.0",
 	"Author": "Jan Dubois",
-	"Description": "Controls Apple Music (Music.app): playback, shuffle, repeat, favorites, seeking, and volume.",
+	"Description": "Controls Apple Music (Music.app), plus system volume and display brightness dials that show their current level.",
 	"Category": "Music",
 	"CategoryIcon": "imgs/plugin/category-icon",
 	"Icon": "imgs/plugin/marketplace",
@@ -177,6 +177,48 @@
 			"States": [
 				{
 					"Image": "imgs/keys/volume"
+				}
+			]
+		},
+		{
+			"Name": "System Volume",
+			"UUID": "com.jandubois.music.system-volume-dial",
+			"Icon": "imgs/keys/volume",
+			"Tooltip": "System output volume, with the level on the touch strip.",
+			"Controllers": [
+				"Encoder"
+			],
+			"Encoder": {
+				"layout": "$B1",
+				"TriggerDescription": {
+					"Rotate": "Volume",
+					"Push": "Mute",
+					"Touch": "Mute"
+				}
+			},
+			"States": [
+				{
+					"Image": "imgs/keys/volume"
+				}
+			]
+		},
+		{
+			"Name": "Display Brightness",
+			"UUID": "com.jandubois.music.brightness-dial",
+			"Icon": "imgs/keys/brightness",
+			"Tooltip": "Brightness of the main display, with the level on the touch strip.",
+			"Controllers": [
+				"Encoder"
+			],
+			"Encoder": {
+				"layout": "$B1",
+				"TriggerDescription": {
+					"Rotate": "Brightness"
+				}
+			},
+			"States": [
+				{
+					"Image": "imgs/keys/brightness"
 				}
 			]
 		}

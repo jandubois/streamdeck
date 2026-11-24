@@ -5,7 +5,8 @@
   "description": "Stream Deck plugin that controls Apple Music (Music.app)",
   "type": "module",
   "scripts": {
-    "build": "rollup -c",
+    "build:native": "mkdir -p com.jandubois.music.sdPlugin/bin && swiftc -O -o com.jandubois.music.sdPlugin/bin/display-brightness native/display-brightness.swift",
+    "build": "npm run build:native && rollup -c",
     "watch": "rollup -c -w --watch.onEnd=\"streamdeck restart com.jandubois.music\"",
     "test": "rm -rf build-test && tsc -p tsconfig.test.json && node --test 'build-test/test/*.test.js'",
     "link": "streamdeck link com.jandubois.music.sdPlugin",

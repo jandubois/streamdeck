@@ -10,6 +10,7 @@
 		"src/player-state.ts",
 		"src/accumulator.ts",
 		"src/marquee.ts",
+		"src/levels.ts",
 		"test/**/*.ts"
 	]
 }

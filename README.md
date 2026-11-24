@@ -6,8 +6,8 @@ Configuration and custom plugins for the Stream Deck + (4×2 keys, 4 dials with 
 
 | Path | What |
 |---|---|
-| `music-plugin/` | Stream Deck plugin that controls Music.app via AppleScript |
-| `profiles/install-music-folder.mjs` | Adds the "Music" folder (using the plugin) to the Default Profile |
+| `music-plugin/` | Stream Deck plugin: Music.app controls, plus brightness and system volume dials that show their level |
+| `profiles/install.mjs` | Puts the plugin's dials and the "Music" folder into the Default Profile |
 | `scripts/snapshot.sh` | Copies the live Stream Deck configuration into `snapshot/` |
 | `snapshot/` | Committed copy of all profiles, plus a list of installed plugins |
 
@@ -21,7 +21,7 @@ The **Music** key (Music.app icon, bottom-left of the Default Profile's first pa
 
 Dials inside the folder:
 
-1. **Brightness** and 2. **System Volume**: copies of the first page's dials, so they stay the same everywhere.
+1. **Brightness** and 2. **System Volume**: same as on every page (see below).
 3. **Music Volume**: Music.app's own volume slider. Push or tap mutes (sets Music's volume to 0) and restores the previous volume; Music.app's own mute can't be set via AppleScript (error 9038).
 4. **Track**: touch strip shows artwork, title, artist, time, and progress. Rotate to seek 5 s per tick; push or tap to play/pause.
 
@@ -47,15 +47,22 @@ After the first `link`, restart the Stream Deck app so it discovers the plugin. 
 
 The plugin icon PNGs in `imgs/plugin/` are rendered from `marketplace.svg` (Stream Deck requires PNG for the plugin icon); key icons are SVGs used directly.
 
-## Music folder
+## Brightness and system volume dials
+
+Dials 1 and 2 on every page and folder are the plugin's **Display Brightness** and **System Volume** dials. Their touch strips show the current level, updated once per second, so changes made with the keyboard show up too.
+
+- **Brightness**: rotate to change the main display's brightness by 2% per tick. macOS has no public API for reading display brightness, so `native/display-brightness.swift` uses the private DisplayServices framework (works for Apple displays such as the Studio Display). `npm run build` compiles it into the plugin's `bin/`, which needs the Xcode command line tools.
+- **System Volume**: rotate to change the output volume by 2% per tick; push or tap toggles mute.
+
+## Installing into the profile
 
 ```sh
 # quit Stream Deck first
-node profiles/install-music-folder.mjs     # options: --profile "Default Profile" --key 0,1
+node profiles/install.mjs     # options: --profile "Default Profile" --key 0,1
 open -a "Elgato Stream Deck"
 ```
 
-Re-running updates the folder in place (and keeps the folder key wherever it was moved to). Dials 1 and 2 are copied from the first page at install time, so re-run after changing those. The folder key icon is converted from Music.app's own icon.
+The script creates or updates the Music folder and the key that opens it (the Music.app icon, converted at install time), and puts the brightness and system volume dials on dials 1 and 2 of every page and folder. It only replaces a dial slot that is empty or holds Stream Deck's built-in brightness or volume dial, and reports any slot it left alone. Re-running is safe; it updates everything in place. Run it again after adding new folders so they get the dials too.
 
 ## Backups
 

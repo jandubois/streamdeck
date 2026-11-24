@@ -3,8 +3,7 @@ import { action, type Action, type KeyDownEvent } from "@elgato/streamdeck";
 import * as music from "../music";
 import type { PlayerState } from "../player-state";
 import { MusicAction } from "./music-action";
-
-type Settings = Record<string, never>;
+import type { Settings } from "./polled-action";
 
 const keyImage = (name: string) => `imgs/keys/${name}.svg`;
 
