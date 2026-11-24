@@ -47,6 +47,51 @@ After the first `link`, restart the Stream Deck app so it discovers the plugin. 
 
 The plugin icon PNGs in `imgs/plugin/` are rendered from `marketplace.svg` (Stream Deck requires PNG for the plugin icon); key icons are SVGs used directly.
 
+### How the plugin works
+
+| File | Role |
+|---|---|
+| `src/music.ts` | All Music.app commands and queries, as AppleScript (and JXA for AppKit calls) run via `osascript` |
+| `src/system.ts` | System volume (AppleScript), display brightness and appearance (Swift helper), light/dark toggle (System Events) |
+| `src/poller.ts` | Polls a state once per second and shares it with all visible actions; stops when none are visible |
+| `src/now-playing.ts` | The Music.app poller, plus artwork fetching (only when the track changes, scaled to 144 px with `sips`) |
+| `src/dial-adjuster.ts` | Makes dials respond instantly: shows the target value while the change runs, until a fresh poll confirms it |
+| `src/accumulator.ts` | Coalesces fast dial ticks into one command while the previous one is still running |
+| `src/marquee.ts` | Frames for scrolling long titles |
+| `src/actions/polled-action.ts` | Base class: subscribes visible actions to a poller; resends only changed images and touch strip items |
+| `native/display-brightness.swift` | Reads/sets main display brightness via private DisplayServices; also reports light/dark mode |
+
+Design decisions worth knowing:
+
+- **A custom plugin rather than Stream Deck's built-in media keys**: the media keys control whatever app is "Now Playing", not specifically Music.app, and can't show state.
+- **Folders, not profiles**: the Music controls are a folder in the Default Profile (like Apps, Links, …), so other folders can be added the same way later. Plugins can't switch to user profiles anyway.
+- **Dials 1 and 2 are plugin actions everywhere**: a dial's touch strip can only be drawn by the action on it, so showing the brightness/volume level required replacing Stream Deck's built-in dials.
+- **Polling, once per second**: changes made outside the Stream Deck (keyboard, Control Center) show up within ~1 s. A resident helper with change notifications would make that ~0.1 s, but was judged not worth the complexity; turning a dial is instant regardless (see `dial-adjuster.ts`).
+- **The Music.app folder icon is converted from the installed app at install time**, so Apple's artwork isn't a source file in this repo (it does end up in `snapshot/`).
+
+### Pitfalls found along the way
+
+- **`streamdeck restart` silently does nothing unless developer mode is on** (`npx streamdeck dev`). It reports success either way; check the plugin process start time (`ps -o lstart -p $(pgrep -f jandubois.music)`).
+- **New plugins are only discovered when the Stream Deck app starts**; restart the app after the first `npm run link`.
+- **Profiles must only be edited while Stream Deck is quit**; it keeps them in memory and overwrites the files.
+- **Music.app rejects `set mute to true`** (error 9038 on macOS 26), hence muting via volume 0.
+- **The touch strip strips leading whitespace from text**, which froze the marquee while the separator's spaces scrolled by; frames starting with whitespace get an invisible word joiner (U+2060) in front.
+- **Touch strip text can't be measured by the layout engine**; `music.ts` measures titles with `NSString.sizeWithAttributes` in the system font (via JXA) to decide whether to scroll.
+- **Text passed to `osascript` after `-e`** needs a `--` first, or a title starting with `-` is parsed as an option.
+- **AppleScript formats numbers in the user's locale** (`310,5`), so parsing accepts commas.
+- **Stream Deck bundles Node 20**, although the SDK docs ask for 24; the manifest requests 20, which the SDK supports.
+- **`npm install vitest` failed** with an npm 10 resolver bug ("Cannot read properties of null (reading 'edgesOut')"), so tests use `node:test` on `tsc` output. That's also why relative imports end in `.js`.
+- **zsh treats `repeat` as a keyword**, so a shell function can't be named that.
+- **Permissions**: Stream Deck needs Automation access to Music (playback) and System Events (light/dark toggle); macOS asks on first use. Hiding Music uses AppKit and needs none.
+
+### Ideas not implemented
+
+- Star-rating dial, "dislike" key, or a key that plays a specific playlist.
+- Scrolling the artist line too (only the title scrolls).
+- Near-instant display of outside changes via a resident helper (see design decisions).
+- Renaming the plugin (it's called "Music" but also provides the brightness/volume dials).
+- Controlling non-Apple external monitors would need DDC (e.g. DisplayBuddy, for which a license exists); DisplayServices only covers Apple displays.
+
 ## Brightness and system volume dials
 
 Dials 1 and 2 on every page and folder are the plugin's **Display Brightness** and **System Volume** dials. Their touch strips show the current level, updated once per second, so changes made with the keyboard show up too.
