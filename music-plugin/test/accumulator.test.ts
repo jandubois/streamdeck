@@ -73,3 +73,43 @@ describe("Accumulator", () => {
 		assert.equal((errors[0] as Error).message, "boom");
 	});
 });
+
+describe("Accumulator settling", () => {
+	it("reports busy until all inputs are applied, then calls onSettled once", async () => {
+		const command = controllableCommand();
+		let settled = 0;
+		const accumulator = new Accumulator(command.apply, failOnError, () => settled++);
+		assert.equal(accumulator.busy, false);
+		accumulator.add(1);
+		accumulator.add(1);
+		assert.equal(accumulator.busy, true);
+		await command.finishNext();
+		assert.equal(accumulator.busy, true);
+		assert.equal(settled, 0);
+		await command.finishNext();
+		assert.equal(accumulator.busy, false);
+		assert.equal(settled, 1);
+	});
+
+	it("accepts new inputs from within onSettled", async () => {
+		const calls: number[] = [];
+		let settled = 0;
+		const accumulator: Accumulator = new Accumulator(
+			async (amount) => {
+				calls.push(amount);
+			},
+			failOnError,
+			() => {
+				settled++;
+				if (settled === 1) {
+					accumulator.add(3);
+				}
+			},
+		);
+		accumulator.add(2);
+		await new Promise((resolve) => setImmediate(resolve));
+		await new Promise((resolve) => setImmediate(resolve));
+		assert.deepEqual(calls, [2, 3]);
+		assert.equal(settled, 2);
+	});
+});

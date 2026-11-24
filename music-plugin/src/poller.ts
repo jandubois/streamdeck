@@ -1,5 +1,3 @@
-import streamDeck from "@elgato/streamdeck";
-
 const POLL_INTERVAL_MS = 1000;
 
 type Listener<T> = (state: T) => void;
@@ -16,19 +14,23 @@ export function errorMessage(error: unknown): string {
 export class Poller<T> {
 	private readonly listeners = new Set<Listener<T>>();
 	private timer: NodeJS.Timeout | undefined;
-	private polling = false;
-	private refreshRequested = false;
+	/** The poll currently running, if any. */
+	private inFlight: Promise<void> | undefined;
+	/** A poll queued to start after the running one, shared by all callers that asked meanwhile. */
+	private queued: Promise<void> | undefined;
 	private lastError: string | undefined;
 
 	/**
 	 * @param description What is polled, for error messages.
 	 * @param fetch Reads the current state.
 	 * @param current State reported before the first poll completes.
+	 * @param logError Reports polling errors.
 	 */
 	constructor(
 		private readonly description: string,
 		private readonly fetch: () => Promise<T>,
 		public current: T,
+		private readonly logError: (message: string) => void,
 	) {}
 
 	/** Registers a listener, immediately calls it with the last known state, and returns an unsubscribe function. */
@@ -48,26 +50,33 @@ export class Poller<T> {
 		};
 	}
 
-	/** Polls now; called on the timer and right after commands so actions update without waiting. */
-	async refresh(): Promise<void> {
-		if (this.polling) {
-			// A poll that started before a command ran may report stale state; poll again once it finishes.
-			this.refreshRequested = true;
-			return;
+	/**
+	 * Polls now; called on the timer and right after commands so actions update without
+	 * waiting. Resolves once a poll that started after this call has been published, so
+	 * callers that just changed something see the change reflected.
+	 */
+	refresh(): Promise<void> {
+		if (this.inFlight === undefined) {
+			this.inFlight = this.poll().finally(() => {
+				this.inFlight = undefined;
+			});
+			return this.inFlight;
 		}
-		this.polling = true;
+		// The running poll may have started before the caller's change; queue one follow-up poll.
+		this.queued ??= this.inFlight.then(() => {
+			this.queued = undefined;
+			return this.refresh();
+		});
+		return this.queued;
+	}
+
+	private async poll(): Promise<void> {
 		try {
 			const state = await this.fetch();
 			this.lastError = undefined;
 			this.publish(state);
 		} catch (error) {
 			this.logPollError(error);
-		} finally {
-			this.polling = false;
-		}
-		if (this.refreshRequested) {
-			this.refreshRequested = false;
-			await this.refresh();
 		}
 	}
 
@@ -84,7 +93,7 @@ export class Poller<T> {
 		const message = errorMessage(error);
 		if (message !== this.lastError) {
 			this.lastError = message;
-			streamDeck.logger.error(`Reading ${this.description} failed: ${message}`);
+			this.logError(`Reading ${this.description} failed: ${message}`);
 		}
 	}
 }

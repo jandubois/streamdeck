@@ -9,10 +9,21 @@ export class Accumulator {
 	private pending = 0;
 	private running = false;
 
+	/**
+	 * @param apply Applies a summed amount.
+	 * @param onError Reports a failed `apply`; later inputs are still processed.
+	 * @param onSettled Called whenever all inputs so far have been applied.
+	 */
 	constructor(
 		private readonly apply: (amount: number) => Promise<void>,
 		private readonly onError: (error: unknown) => void,
+		private readonly onSettled: () => void = () => {},
 	) {}
+
+	/** Whether inputs are still waiting to be applied or being applied. */
+	get busy(): boolean {
+		return this.running || this.pending !== 0;
+	}
 
 	add(amount: number): void {
 		this.pending += amount;
@@ -36,5 +47,6 @@ export class Accumulator {
 		} finally {
 			this.running = false;
 		}
+		this.onSettled();
 	}
 }

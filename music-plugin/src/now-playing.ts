@@ -1,8 +1,8 @@
 import streamDeck from "@elgato/streamdeck";
 
-import { getArtwork, getState } from "./music";
-import { NOT_RUNNING_STATE, type PlayerState } from "./player-state";
-import { errorMessage, Poller } from "./poller";
+import { getArtwork, getState } from "./music.js";
+import { NOT_RUNNING_STATE, type PlayerState } from "./player-state.js";
+import { errorMessage, Poller } from "./poller.js";
 
 /** Track whose artwork is cached (or being fetched), and the artwork itself. */
 let artworkTrackId: string | undefined;
@@ -36,4 +36,6 @@ function updateArtwork(trackId: string | undefined): void {
 }
 
 /** Music.app's playback state, shared by all Music actions. */
-export const nowPlaying = new Poller<PlayerState>("Music.app state", fetchNowPlaying, NOT_RUNNING_STATE);
+export const nowPlaying = new Poller<PlayerState>("Music.app state", fetchNowPlaying, NOT_RUNNING_STATE, (message) =>
+	streamDeck.logger.error(message),
+);

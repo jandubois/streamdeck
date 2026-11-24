@@ -8,14 +8,14 @@ import streamDeck, {
 	type WillDisappearEvent,
 } from "@elgato/streamdeck";
 
-import { marqueeFrame } from "../marquee";
-import * as music from "../music";
-import { nowPlaying } from "../now-playing";
-import { formatTime, type PlayerState, progressPercent } from "../player-state";
-import { errorMessage } from "../poller";
-import { dialAccumulator, LEVEL_PER_TICK, levelFeedback } from "./dial-helpers";
-import { MusicAction } from "./music-action";
-import type { Settings } from "./polled-action";
+import { marqueeFrame } from "../marquee.js";
+import * as music from "../music.js";
+import { nowPlaying } from "../now-playing.js";
+import { formatTime, type PlayerState, progressPercent } from "../player-state.js";
+import { errorMessage } from "../poller.js";
+import { dialAccumulator, LEVEL_PER_TICK, levelAdjuster, levelFeedback } from "./dial-helpers.js";
+import { MusicAction } from "./music-action.js";
+import type { Settings } from "./polled-action.js";
 
 const SEEK_SECONDS_PER_TICK = 5;
 
@@ -113,18 +113,20 @@ export class TrackDialAction extends MusicAction {
  */
 @action({ UUID: "com.jandubois.music.volume-dial" })
 export class VolumeDialAction extends MusicAction {
-	private readonly volume = dialAccumulator(nowPlaying, music.changeVolumeBy);
+	private readonly volume = levelAdjuster(
+		nowPlaying,
+		(state) => (state.running ? state.volume : undefined),
+		music.changeVolumeBy,
+	);
 
 	protected override render(action: Action<Settings>, state: PlayerState): void {
-		const muted = state.running && state.volume === 0;
-		this.showFeedback(
-			action,
-			levelFeedback("Music Volume", muted ? "volume-muted" : "volume", state.running ? state.volume : undefined, muted),
-		);
+		const volume = this.volume.displayed(state);
+		const muted = volume === 0;
+		this.showFeedback(action, levelFeedback("Music Volume", muted ? "volume-muted" : "volume", volume, muted));
 	}
 
 	override onDialRotate(ev: DialRotateEvent<Settings>): void {
-		this.volume.add(ev.payload.ticks * LEVEL_PER_TICK);
+		this.volume.adjust(ev.payload.ticks * LEVEL_PER_TICK);
 	}
 
 	override onDialDown(ev: DialDownEvent<Settings>): Promise<void> {

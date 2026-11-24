@@ -1,9 +1,9 @@
 import { action, type Action, type KeyDownEvent } from "@elgato/streamdeck";
 
-import * as music from "../music";
-import type { PlayerState } from "../player-state";
-import { MusicAction } from "./music-action";
-import type { Settings } from "./polled-action";
+import * as music from "../music.js";
+import type { PlayerState } from "../player-state.js";
+import { MusicAction } from "./music-action.js";
+import type { Settings } from "./polled-action.js";
 
 const keyImage = (name: string) => `imgs/keys/${name}.svg`;
 

@@ -11,6 +11,8 @@
 		"src/accumulator.ts",
 		"src/marquee.ts",
 		"src/levels.ts",
+		"src/poller.ts",
+		"src/level-adjuster.ts",
 		"test/**/*.ts"
 	]
 }

@@ -1,25 +1,30 @@
 import { action, type Action, type DialDownEvent, type DialRotateEvent, type TouchTapEvent } from "@elgato/streamdeck";
 
-import type { BrightnessState, VolumeState } from "../levels";
-import { changeBrightnessBy, changeVolumeBy, displayBrightness, systemVolume, toggleMute } from "../system";
-import { dialAccumulator, LEVEL_PER_TICK, levelFeedback } from "./dial-helpers";
-import { PolledAction, type Settings } from "./polled-action";
+import type { BrightnessState, VolumeState } from "../levels.js";
+import { changeBrightnessBy, changeVolumeBy, displayBrightness, systemVolume, toggleMute } from "../system.js";
+import { LEVEL_PER_TICK, levelAdjuster, levelFeedback } from "./dial-helpers.js";
+import { PolledAction, type Settings } from "./polled-action.js";
 
 /** System output volume, shown on the touch strip. Pushing the dial or tapping the strip toggles mute. */
 @action({ UUID: "com.jandubois.music.system-volume-dial" })
 export class SystemVolumeDialAction extends PolledAction<VolumeState> {
 	protected readonly poller = systemVolume;
-	private readonly volume = dialAccumulator(systemVolume, changeVolumeBy);
+	private readonly volume = levelAdjuster(systemVolume, (state) => state.volume, changeVolumeBy);
 
 	protected override render(action: Action<Settings>, state: VolumeState): void {
 		this.showFeedback(
 			action,
-			levelFeedback("System Volume", state.muted ? "volume-muted" : "volume", state.volume, state.muted),
+			levelFeedback(
+				"System Volume",
+				state.muted ? "volume-muted" : "volume",
+				this.volume.displayed(state),
+				state.muted,
+			),
 		);
 	}
 
 	override onDialRotate(ev: DialRotateEvent<Settings>): void {
-		this.volume.add(ev.payload.ticks * LEVEL_PER_TICK);
+		this.volume.adjust(ev.payload.ticks * LEVEL_PER_TICK);
 	}
 
 	override onDialDown(ev: DialDownEvent<Settings>): Promise<void> {
@@ -35,13 +40,13 @@ export class SystemVolumeDialAction extends PolledAction<VolumeState> {
 @action({ UUID: "com.jandubois.music.brightness-dial" })
 export class BrightnessDialAction extends PolledAction<BrightnessState> {
 	protected readonly poller = displayBrightness;
-	private readonly brightness = dialAccumulator(displayBrightness, changeBrightnessBy);
+	private readonly brightness = levelAdjuster(displayBrightness, (state) => state.brightness, changeBrightnessBy);
 
 	protected override render(action: Action<Settings>, state: BrightnessState): void {
-		this.showFeedback(action, levelFeedback("Brightness", "brightness", state.brightness));
+		this.showFeedback(action, levelFeedback("Brightness", "brightness", this.brightness.displayed(state)));
 	}
 
 	override onDialRotate(ev: DialRotateEvent<Settings>): void {
-		this.brightness.add(ev.payload.ticks * LEVEL_PER_TICK);
+		this.brightness.adjust(ev.payload.ticks * LEVEL_PER_TICK);
 	}
 }

@@ -1,11 +1,14 @@
+import streamDeck from "@elgato/streamdeck";
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { type BrightnessState, parseBrightness, parseVolume, VOLUME_SEPARATOR, type VolumeState } from "./levels";
-import { Poller } from "./poller";
+import { type BrightnessState, parseBrightness, parseVolume, VOLUME_SEPARATOR, type VolumeState } from "./levels.js";
+import { Poller } from "./poller.js";
 
 const execFileAsync = promisify(execFile);
+
+const logError = (message: string) => streamDeck.logger.error(message);
 
 /** Native helper built from native/display-brightness.swift into the plugin's bin/ folder, next to plugin.js. */
 const BRIGHTNESS_HELPER = fileURLToPath(new URL("./display-brightness", import.meta.url));
@@ -43,7 +46,7 @@ export async function changeBrightnessBy(amount: number): Promise<void> {
 }
 
 /** System output volume, shared by all System Volume dials. */
-export const systemVolume = new Poller<VolumeState>("system volume", getVolume, { muted: false });
+export const systemVolume = new Poller<VolumeState>("system volume", getVolume, { muted: false }, logError);
 
 /** Main display brightness, shared by all Brightness dials. */
-export const displayBrightness = new Poller<BrightnessState>("display brightness", getBrightness, {});
+export const displayBrightness = new Poller<BrightnessState>("display brightness", getBrightness, {}, logError);

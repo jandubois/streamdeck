@@ -6,7 +6,7 @@ import streamDeck, {
 	type WillDisappearEvent,
 } from "@elgato/streamdeck";
 
-import { errorMessage, type Poller } from "../poller";
+import { errorMessage, type Poller } from "../poller.js";
 
 export type Settings = Record<string, never>;
 

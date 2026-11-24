@@ -1,6 +1,6 @@
 import streamDeck from "@elgato/streamdeck";
 
-import { TrackDialAction, VolumeDialAction } from "./actions/dials";
+import { TrackDialAction, VolumeDialAction } from "./actions/dials.js";
 import {
 	FavoriteAction,
 	NextAction,
@@ -9,8 +9,8 @@ import {
 	PreviousAction,
 	RepeatAction,
 	ShuffleAction,
-} from "./actions/keys";
-import { BrightnessDialAction, SystemVolumeDialAction } from "./actions/system-dials";
+} from "./actions/keys.js";
+import { BrightnessDialAction, SystemVolumeDialAction } from "./actions/system-dials.js";
 
 streamDeck.logger.setLevel("info");
 

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 
-import { NOT_RUNNING, parseState, type PlayerState } from "./player-state";
+import { NOT_RUNNING, parseState, type PlayerState } from "./player-state.js";
 
 const execFileAsync = promisify(execFile);
 
