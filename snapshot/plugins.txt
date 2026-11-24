@@ -2,4 +2,5 @@ com.elgato.keycreator.sdPlugin 2.2.0.175
 com.elgato.tutorial.sdPlugin 1.0.4.3
 com.elgato.volume-controller.sdPlugin (version unreadable)
 com.folivora.btt.sdPlugin 1.0.0
+com.jandubois.music.sdPlugin 1.0.0.0 (linked from ~/git/streamdeck/music-plugin/com.jandubois.music.sdPlugin)
 com.stairways.keyboardmaestro.sdPlugin 9.0.4

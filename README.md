@@ -7,26 +7,25 @@ Configuration and custom plugins for the Stream Deck + (4×2 keys, 4 dials with 
 | Path | What |
 |---|---|
 | `music-plugin/` | Stream Deck plugin that controls Music.app via AppleScript |
-| `profiles/build-music-profile.mjs` | Generates the "Music" profile that uses the plugin |
+| `profiles/install-music-folder.mjs` | Adds the "Music" folder (using the plugin) to the Default Profile |
 | `scripts/snapshot.sh` | Copies the live Stream Deck configuration into `snapshot/` |
 | `snapshot/` | Committed copy of all profiles, plus a list of installed plugins |
 
 ## Music plugin
 
-Keys:
+The **Music** key (Music.app icon, bottom-left of the Default Profile's first page) opens a folder:
 
-| Previous | Play / Pause | Next | Now Playing (artwork; press shows Music) |
+| Back | Previous | Play / Pause | Next |
 |---|---|---|---|
-| **Shuffle** | **Repeat** (off → all → one) | **Favorite** | *(empty)* |
+| **Now Playing** (artwork; press shows Music) | **Shuffle** | **Repeat** (off → all → one) | **Favorite** |
 
-Dials:
+Dials inside the folder:
 
-1. **Track**: touch strip shows artwork, title, artist, time, and progress. Rotate to seek 5 s per tick; push or tap to play/pause.
-2. **System Volume**: Stream Deck's built-in volume dial (push mutes), same as on the default profile.
-3. **Music Volume**: Music.app's own volume slider. Push or tap toggles Music's mute.
-4. *(empty)*
+1. **Brightness** and 2. **System Volume**: copies of the first page's dials, so they stay the same everywhere.
+3. **Track**: touch strip shows artwork, title, artist, time, and progress. Rotate to seek 5 s per tick; push or tap to play/pause.
+4. **Music Volume**: Music.app's own volume slider. Push or tap toggles Music's mute.
 
-Keys and the touch strip reflect Music.app's live state (polled once per second, only while the profile is on screen). Commands other than Play / Pause and Now Playing do nothing when Music.app isn't running, rather than launching it.
+Keys and the touch strip reflect Music.app's live state (polled once per second, only while the folder is open). Commands other than Play / Pause and Now Playing do nothing when Music.app isn't running, rather than launching it.
 
 The first time a key talks to Music, macOS asks whether Stream Deck may control Music; allow it. If it was denied, re-enable it in System Settings → Privacy & Security → Automation → Stream Deck → Music.
 
@@ -45,14 +44,15 @@ After the first `link`, restart the Stream Deck app so it discovers the plugin. 
 
 The plugin icon PNGs in `imgs/plugin/` are rendered from `marketplace.svg` (Stream Deck requires PNG for the plugin icon); key icons are SVGs used directly.
 
-## Music profile
+## Music folder
 
 ```sh
-node profiles/build-music-profile.mjs
-open profiles/dist/Music.streamDeckProfile   # Stream Deck asks to import it
+# quit Stream Deck first
+node profiles/install-music-folder.mjs     # options: --profile "Default Profile" --key 0,1
+open -a "Elgato Stream Deck"
 ```
 
-Importing always creates a new profile; delete the old "Music" profile in Stream Deck first when re-importing.
+Re-running updates the folder in place (and keeps the folder key wherever it was moved to). Dials 1 and 2 are copied from the first page at install time, so re-run after changing those. The folder key icon is converted from Music.app's own icon.
 
 ## Backups
 
