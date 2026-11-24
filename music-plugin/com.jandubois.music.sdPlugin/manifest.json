@@ -206,14 +206,16 @@
 			"Name": "Display Brightness",
 			"UUID": "com.jandubois.music.brightness-dial",
 			"Icon": "imgs/keys/brightness",
-			"Tooltip": "Brightness of the main display, with the level on the touch strip.",
+			"Tooltip": "Brightness of the main display, with the level on the touch strip; push toggles light/dark mode.",
 			"Controllers": [
 				"Encoder"
 			],
 			"Encoder": {
 				"layout": "$B1",
 				"TriggerDescription": {
-					"Rotate": "Brightness"
+					"Rotate": "Brightness",
+					"Push": "Light / Dark mode",
+					"Touch": "Light / Dark mode"
 				}
 			},
 			"States": [

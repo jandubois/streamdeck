@@ -36,6 +36,13 @@ export async function toggleMute(): Promise<void> {
 	await runAppleScript("set volume output muted (not (output muted of (get volume settings)))");
 }
 
+/** Switches macOS between light and dark appearance. */
+export async function toggleDarkMode(): Promise<void> {
+	await runAppleScript(
+		'tell application "System Events" to tell appearance preferences to set dark mode to not dark mode',
+	);
+}
+
 export async function getBrightness(): Promise<BrightnessState> {
 	const { stdout } = await execFileAsync(BRIGHTNESS_HELPER);
 	return parseBrightness(stdout);

@@ -1,7 +1,14 @@
 import { action, type Action, type DialDownEvent, type DialRotateEvent, type TouchTapEvent } from "@elgato/streamdeck";
 
 import type { BrightnessState, VolumeState } from "../levels.js";
-import { changeBrightnessBy, changeVolumeBy, displayBrightness, systemVolume, toggleMute } from "../system.js";
+import {
+	changeBrightnessBy,
+	changeVolumeBy,
+	displayBrightness,
+	systemVolume,
+	toggleDarkMode,
+	toggleMute,
+} from "../system.js";
 import { LEVEL_PER_TICK, levelAdjuster, levelFeedback } from "./dial-helpers.js";
 import { PolledAction, type Settings } from "./polled-action.js";
 
@@ -36,7 +43,10 @@ export class SystemVolumeDialAction extends PolledAction<VolumeState> {
 	}
 }
 
-/** Brightness of the main display, shown on the touch strip. */
+/**
+ * Brightness of the main display, shown on the touch strip. Pushing the dial or tapping
+ * the strip switches between light and dark mode.
+ */
 @action({ UUID: "com.jandubois.music.brightness-dial" })
 export class BrightnessDialAction extends PolledAction<BrightnessState> {
 	protected readonly poller = displayBrightness;
@@ -48,5 +58,13 @@ export class BrightnessDialAction extends PolledAction<BrightnessState> {
 
 	override onDialRotate(ev: DialRotateEvent<Settings>): void {
 		this.brightness.adjust(ev.payload.ticks * LEVEL_PER_TICK);
+	}
+
+	override onDialDown(ev: DialDownEvent<Settings>): Promise<void> {
+		return this.run(ev.action, toggleDarkMode);
+	}
+
+	override onTouchTap(ev: TouchTapEvent<Settings>): Promise<void> {
+		return this.run(ev.action, toggleDarkMode);
 	}
 }

@@ -51,7 +51,7 @@ The plugin icon PNGs in `imgs/plugin/` are rendered from `marketplace.svg` (Stre
 
 Dials 1 and 2 on every page and folder are the plugin's **Display Brightness** and **System Volume** dials. Their touch strips show the current level, updated once per second, so changes made with the keyboard show up too.
 
-- **Brightness**: rotate to change the main display's brightness by 2% per tick. macOS has no public API for reading display brightness, so `native/display-brightness.swift` uses the private DisplayServices framework (works for Apple displays such as the Studio Display). `npm run build` compiles it into the plugin's `bin/`, which needs the Xcode command line tools.
+- **Brightness**: rotate to change the main display's brightness by 2% per tick; push or tap switches between light and dark mode (asks once for permission to control System Events). macOS has no public API for reading display brightness, so `native/display-brightness.swift` uses the private DisplayServices framework (works for Apple displays such as the Studio Display). `npm run build` compiles it into the plugin's `bin/`, which needs the Xcode command line tools.
 - **System Volume**: rotate to change the output volume by 2% per tick; push or tap toggles mute.
 
 ## Installing into the profile
