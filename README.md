@@ -39,6 +39,7 @@ npm install
 npm test             # unit tests (node:test)
 npm run build        # bundles src/ into com.jandubois.music.sdPlugin/bin/plugin.js
 npm run link         # one-time: symlinks the plugin into Stream Deck's Plugins folder
+npx streamdeck dev   # one-time: enables developer mode; without it Stream Deck silently ignores restarts
 npm run watch        # rebuilds and restarts the plugin on every change
 ```
 
