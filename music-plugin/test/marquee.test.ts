@@ -19,7 +19,8 @@ describe("marqueeFrame", () => {
 	});
 
 	it("shows the gap followed by the repeated text near the end of a pass", () => {
-		assert.equal(marqueeFrame(text, period - 1), MARQUEE_GAP.slice(-1) + text);
+		// The last gap character is a space, so the frame is protected by a leading word joiner.
+		assert.equal(marqueeFrame(text, period - 1), "\u2060" + MARQUEE_GAP.slice(-1) + text);
 	});
 
 	it("loops back to the unscrolled text after a full period", () => {
@@ -31,6 +32,20 @@ describe("marqueeFrame", () => {
 		for (let frame = 0; frame < period; frame++) {
 			assert.ok(Array.from(marqueeFrame(text, frame)).length >= text.length + 1, `frame ${frame}`);
 		}
+	});
+
+	it("never starts a frame with whitespace, which the touch strip would strip", () => {
+		for (let frame = 0; frame < period; frame++) {
+			assert.ok(!/^\s/.test(marqueeFrame(text, frame)), `frame ${frame}: ${JSON.stringify(marqueeFrame(text, frame))}`);
+		}
+	});
+
+	it("renders each scrolling frame differently once leading whitespace is stripped", () => {
+		const rendered = new Set<string>();
+		for (let frame = MARQUEE_PAUSE_FRAMES; frame < period; frame++) {
+			rendered.add(marqueeFrame(text, frame).trimStart());
+		}
+		assert.equal(rendered.size, period - MARQUEE_PAUSE_FRAMES);
 	});
 
 	it("never splits emoji", () => {

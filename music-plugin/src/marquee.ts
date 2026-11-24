@@ -17,5 +17,10 @@ export function marqueeFrame(text: string, frame: number): string {
 	const loop = Array.from(text + MARQUEE_GAP);
 	const period = MARQUEE_PAUSE_FRAMES + loop.length;
 	const offset = Math.max(0, (frame % period) - MARQUEE_PAUSE_FRAMES);
-	return [...loop.slice(offset), ...Array.from(text)].join("");
+	const visible = [...loop.slice(offset), ...Array.from(text)].join("");
+	// The touch strip strips leading whitespace, which would freeze the marquee while the
+	// gap's spaces pass the left edge; an invisible word joiner in front keeps them.
+	return /^\s/.test(visible) ? WORD_JOINER + visible : visible;
 }
+
+const WORD_JOINER = "⁠";
