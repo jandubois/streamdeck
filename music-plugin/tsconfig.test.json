@@ -12,7 +12,7 @@
 		"src/marquee.ts",
 		"src/levels.ts",
 		"src/poller.ts",
-		"src/level-adjuster.ts",
+		"src/dial-adjuster.ts",
 		"test/**/*.ts"
 	]
 }

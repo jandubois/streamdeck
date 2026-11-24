@@ -1,7 +1,6 @@
 import streamDeck, { type FeedbackPayload } from "@elgato/streamdeck";
 
-import { Accumulator } from "../accumulator.js";
-import { LevelAdjuster } from "../level-adjuster.js";
+import { DialAdjuster } from "../dial-adjuster.js";
 import { errorMessage, type Poller } from "../poller.js";
 
 /** Percentage points a level dial (volume, brightness) changes per tick. */
@@ -11,27 +10,23 @@ function logDialError(error: unknown): void {
 	streamDeck.logger.error(`Dial command failed: ${errorMessage(error)}`);
 }
 
-/** Level dial adjuster that shows the new level as soon as the dial turns; see LevelAdjuster. */
+/** Adjuster for a 0–100 level dial (volume, brightness) that shows the new level as soon as the dial turns. */
 export function levelAdjuster<T>(
 	poller: Poller<T>,
 	level: (state: T) => number | undefined,
 	changeBy: (amount: number) => Promise<void>,
-): LevelAdjuster<T> {
-	return new LevelAdjuster(poller, level, changeBy, logDialError);
+): DialAdjuster<T> {
+	return new DialAdjuster(poller, level, () => 100, changeBy, logDialError);
 }
 
-/** Accumulator that applies a command for the summed dial ticks, then refreshes the state the dial shows. */
-export function dialAccumulator(
-	poller: { refresh(): Promise<void> },
-	apply: (amount: number) => Promise<void>,
-): Accumulator {
-	return new Accumulator(
-		async (amount) => {
-			await apply(amount);
-			await poller.refresh();
-		},
-		logDialError,
-	);
+/** Adjuster for a dial that changes some other value; see DialAdjuster. */
+export function dialAdjuster<T>(
+	poller: Poller<T>,
+	value: (state: T) => number | undefined,
+	maximum: (state: T) => number,
+	changeBy: (amount: number) => Promise<void>,
+): DialAdjuster<T> {
+	return new DialAdjuster(poller, value, maximum, changeBy, logDialError);
 }
 
 /**

@@ -13,7 +13,7 @@ import * as music from "../music.js";
 import { nowPlaying } from "../now-playing.js";
 import { formatTime, type PlayerState, progressPercent } from "../player-state.js";
 import { errorMessage } from "../poller.js";
-import { dialAccumulator, LEVEL_PER_TICK, levelAdjuster, levelFeedback } from "./dial-helpers.js";
+import { dialAdjuster, LEVEL_PER_TICK, levelAdjuster, levelFeedback } from "./dial-helpers.js";
 import { MusicAction } from "./music-action.js";
 import type { Settings } from "./polled-action.js";
 
@@ -40,7 +40,12 @@ type TitleMarquee = {
  */
 @action({ UUID: "com.jandubois.music.track-dial" })
 export class TrackDialAction extends MusicAction {
-	private readonly seek = dialAccumulator(nowPlaying, music.seekBy);
+	private readonly position = dialAdjuster(
+		nowPlaying,
+		(state) => (state.track ? state.position : undefined),
+		(state) => state.track?.duration ?? 0,
+		music.seekBy,
+	);
 	private readonly marquees = new Map<string, TitleMarquee>();
 
 	override onWillAppear(ev: WillAppearEvent<Settings>): void {
@@ -55,12 +60,13 @@ export class TrackDialAction extends MusicAction {
 
 	protected override render(action: Action<Settings>, state: PlayerState): void {
 		const track = state.track;
+		const position = this.position.displayed(state) ?? 0;
 		this.showTitle(action, track?.name ?? "Music");
 		this.showFeedback(action, {
 			art: state.artwork ?? "imgs/keys/now-playing.svg",
 			artist: track?.artist ?? (state.running ? "Nothing playing" : "Not running"),
-			time: track ? `${formatTime(state.position)} / ${formatTime(track.duration)}` : "",
-			progress: progressPercent(state),
+			time: track ? `${formatTime(position)} / ${formatTime(track.duration)}` : "",
+			progress: progressPercent({ ...state, position }),
 		});
 	}
 
@@ -95,7 +101,7 @@ export class TrackDialAction extends MusicAction {
 	}
 
 	override onDialRotate(ev: DialRotateEvent<Settings>): void {
-		this.seek.add(ev.payload.ticks * SEEK_SECONDS_PER_TICK);
+		this.position.adjust(ev.payload.ticks * SEEK_SECONDS_PER_TICK);
 	}
 
 	override onDialDown(ev: DialDownEvent<Settings>): Promise<void> {

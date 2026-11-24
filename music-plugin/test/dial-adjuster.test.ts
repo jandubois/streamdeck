@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { LevelAdjuster } from "../src/level-adjuster.js";
+import { DialAdjuster } from "../src/dial-adjuster.js";
 import { Poller } from "../src/poller.js";
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
@@ -11,7 +11,7 @@ const noErrors = (error: unknown) => assert.fail(`unexpected error: ${String(err
  * A simulated device level: `changeBy` commands and polls complete only when the test says
  * so, like the real AppleScript calls that take a few hundred milliseconds.
  */
-function simulatedLevel(initial: number) {
+function simulatedLevel(initial: number, maximum = 100) {
 	let actual = initial;
 	const pendingChanges: (() => void)[] = [];
 	const pendingPolls: (() => void)[] = [];
@@ -26,12 +26,12 @@ function simulatedLevel(initial: number) {
 		changes.push(amount);
 		return new Promise<void>((resolve) =>
 			pendingChanges.push(() => {
-				actual = Math.min(100, Math.max(0, actual + amount));
+				actual = Math.min(maximum, Math.max(0, actual + amount));
 				resolve();
 			}),
 		);
 	};
-	const adjuster = new LevelAdjuster<number>(poller, (state) => state, changeBy, noErrors);
+	const adjuster = new DialAdjuster<number>(poller, (state) => state, () => maximum, changeBy, noErrors);
 	/** What a dial would display right now. */
 	const shown = () => adjuster.displayed(poller.current);
 	const finishChange = async () => {
@@ -45,7 +45,7 @@ function simulatedLevel(initial: number) {
 	return { poller, adjuster, shown, changes, finishChange, finishPoll, actual: () => actual };
 }
 
-describe("LevelAdjuster", () => {
+describe("DialAdjuster", () => {
 	it("shows the new level immediately, before the change completes", () => {
 		const level = simulatedLevel(50);
 		level.adjuster.adjust(2);
@@ -111,9 +111,34 @@ describe("LevelAdjuster", () => {
 		assert.equal(level.shown(), 98);
 	});
 
+	it("clamps to a state-dependent maximum, such as the track length", async () => {
+		const level = simulatedLevel(170, 180);
+		level.adjuster.adjust(5);
+		level.adjuster.adjust(5);
+		level.adjuster.adjust(5);
+		assert.equal(level.shown(), 180);
+		await level.finishChange();
+		await level.finishChange();
+		assert.deepEqual(level.changes, [5, 5]);
+		assert.equal(level.actual(), 180);
+	});
+
+	it("clamps at 0 when turning back", () => {
+		const level = simulatedLevel(3);
+		level.adjuster.adjust(-5);
+		assert.equal(level.shown(), 0);
+		assert.deepEqual(level.changes, [-3]);
+	});
+
 	it("ignores turns while the level is unknown", () => {
 		const poller = new Poller<number | undefined>("level", () => new Promise(() => {}), undefined, assert.fail);
-		const adjuster = new LevelAdjuster<number | undefined>(poller, (state) => state, () => assert.fail("changed"), noErrors);
+		const adjuster = new DialAdjuster<number | undefined>(
+			poller,
+			(state) => state,
+			() => 100,
+			() => assert.fail("changed"),
+			noErrors,
+		);
 		adjuster.adjust(2);
 		assert.equal(adjuster.displayed(poller.current), undefined);
 	});
