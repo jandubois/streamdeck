@@ -4,3 +4,4 @@ music-plugin/*.sdPlugin/logs/
 *.streamDeckPlugin
 .DS_Store
 music-plugin/build-test/
+profiles/dist/
