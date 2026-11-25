@@ -25,6 +25,8 @@ Dials inside the folder:
 3. **Music Volume**: Music.app's own volume slider. Push or tap mutes (sets Music's volume to 0) and restores the previous volume; Music.app's own mute can't be set via AppleScript (error 9038).
 4. **Track**: touch strip shows artwork, title, artist, time, and progress. Rotate to seek 5 s per tick; push or tap to play/pause.
 
+All dials accelerate like a mouse pointer: single clicks and moderate turns move one step per tick, while a fast spin moves up to four steps per tick.
+
 Titles too long for the touch strip scroll like a marquee. Whether a title fits is measured in the system font the touch strip uses.
 
 Keys and the touch strip reflect Music.app's live state (polled once per second, only while the folder is open). Commands other than Play / Pause and Now Playing do nothing when Music.app isn't running, rather than launching it.
@@ -56,6 +58,7 @@ The plugin icon PNGs in `imgs/plugin/` are rendered from `marketplace.svg` (Stre
 | `src/native-helper.ts` | Runs the native helper as a long-lived process and matches its line-by-line JSON responses to requests |
 | `src/poller.ts` | Polls a state once per second and shares it with all visible actions; stops when none are visible |
 | `src/now-playing.ts` | The Music.app poller, plus artwork fetching (only when the track changes, scaled to 144 px with `sips`) |
+| `src/dial-acceleration.ts` | Scales dial ticks by turning speed, measured as same-direction ticks in the last 250 ms |
 | `src/dial-adjuster.ts` | Makes dials respond instantly: shows the target value while the change runs, until a fresh poll confirms it |
 | `src/accumulator.ts` | Coalesces fast dial ticks into one command while the previous one is still running |
 | `src/marquee.ts` | Frames for scrolling long titles |
@@ -96,7 +99,7 @@ Design decisions worth knowing:
 
 ## Brightness and system volume dials
 
-Dials 1 and 2 on every page and folder are the plugin's **Display Brightness** and **System Volume** dials. Their touch strips show the current level, updated once per second, so changes made with the keyboard show up too.
+Dials 1 and 2 on every page and folder are the plugin's **Display Brightness** and **System Volume** dials. Their touch strips show the current level, updated once per second, so changes made with the keyboard show up too. Like the Music dials, they accelerate when turned quickly.
 
 - **Brightness**: rotate to change the main display's brightness by 2% per tick; the icon is a sun or moon for light or dark mode, and push or tap switches between them (asks once for permission to control System Events). macOS has no public API for reading display brightness, so `native/macos-helper.swift` uses the private DisplayServices framework (works for Apple displays such as the Studio Display). `npm run build` compiles it into the plugin's `bin/`, which needs the Xcode command line tools.
 - **System Volume**: rotate to change the output volume by 2% per tick; push or tap toggles mute.
