@@ -8,6 +8,7 @@ import streamDeck, {
 	type WillDisappearEvent,
 } from "@elgato/streamdeck";
 
+import { DialAcceleration } from "../dial-acceleration.js";
 import { marqueeFrame } from "../marquee.js";
 import * as music from "../music.js";
 import { nowPlaying } from "../now-playing.js";
@@ -46,6 +47,7 @@ export class TrackDialAction extends MusicAction {
 		(state) => state.track?.duration ?? 0,
 		music.seekBy,
 	);
+	private readonly acceleration = new DialAcceleration();
 	private readonly marquees = new Map<string, TitleMarquee>();
 
 	override onWillAppear(ev: WillAppearEvent<Settings>): void {
@@ -101,7 +103,7 @@ export class TrackDialAction extends MusicAction {
 	}
 
 	override onDialRotate(ev: DialRotateEvent<Settings>): void {
-		this.position.adjust(ev.payload.ticks * SEEK_SECONDS_PER_TICK);
+		this.position.adjust(this.acceleration.steps(ev.payload.ticks) * SEEK_SECONDS_PER_TICK);
 	}
 
 	override onDialDown(ev: DialDownEvent<Settings>): Promise<void> {
@@ -124,6 +126,7 @@ export class VolumeDialAction extends MusicAction {
 		(state) => (state.running ? state.volume : undefined),
 		music.changeVolumeBy,
 	);
+	private readonly acceleration = new DialAcceleration();
 
 	protected override render(action: Action<Settings>, state: PlayerState): void {
 		const volume = this.volume.displayed(state);
@@ -132,7 +135,7 @@ export class VolumeDialAction extends MusicAction {
 	}
 
 	override onDialRotate(ev: DialRotateEvent<Settings>): void {
-		this.volume.adjust(ev.payload.ticks * LEVEL_PER_TICK);
+		this.volume.adjust(this.acceleration.steps(ev.payload.ticks) * LEVEL_PER_TICK);
 	}
 
 	override onDialDown(ev: DialDownEvent<Settings>): Promise<void> {

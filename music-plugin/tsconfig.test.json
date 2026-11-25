@@ -12,6 +12,7 @@
 		"src/marquee.ts",
 		"src/levels.ts",
 		"src/poller.ts",
+		"src/dial-acceleration.ts",
 		"src/dial-adjuster.ts",
 		"src/native-helper.ts",
 		"test/**/*.ts"
