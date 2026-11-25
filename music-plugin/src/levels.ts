@@ -1,4 +1,4 @@
-/** System output volume as reported by AppleScript's "get volume settings". */
+/** System output volume of the default output device. */
 export type VolumeState = {
 	/** 0–100, or undefined when the output device has no volume control (e.g. some HDMI outputs). */
 	volume?: number;
@@ -14,7 +14,7 @@ export type BrightnessState = {
 };
 
 /** Separator between volume and mute in the volume query output. */
-export const VOLUME_SEPARATOR = ",";
+const VOLUME_SEPARATOR = ",";
 
 /** Parses "<output volume>,<output muted>" from the volume query; volume is "missing value" for devices without volume control. */
 export function parseVolume(output: string): VolumeState {
@@ -26,7 +26,7 @@ export function parseVolume(output: string): VolumeState {
 	};
 }
 
-/** Parses "<brightness percentage> <light|dark>" printed by the display-brightness helper. */
+/** Parses "<brightness percentage> <light|dark>" reported by the native helper. */
 export function parseBrightness(output: string): BrightnessState {
 	const [brightness, appearance] = output.trim().split(" ");
 	const parsed = Number.parseInt(brightness, 10);

@@ -13,6 +13,7 @@
 		"src/levels.ts",
 		"src/poller.ts",
 		"src/dial-adjuster.ts",
+		"src/native-helper.ts",
 		"test/**/*.ts"
 	]
 }

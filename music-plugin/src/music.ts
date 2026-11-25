@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
 
+import { HelperProcess, MACOS_HELPER } from "./native-helper.js";
 import { NOT_RUNNING, parseState, type PlayerState } from "./player-state.js";
 
 const execFileAsync = promisify(execFile);
@@ -46,8 +47,11 @@ end tell
 set AppleScript's text item delimiters to sep
 return fields as text`;
 
+/** Runs the once-per-second state query without spawning a process each time. */
+const musicHelper = new HelperProcess(MACOS_HELPER);
+
 export async function getState(): Promise<PlayerState> {
-	return parseState(await runAppleScript(STATE_SCRIPT));
+	return parseState(await musicHelper.request({ command: "applescript", script: STATE_SCRIPT }));
 }
 
 const ARTWORK_SCRIPT = `on run argv

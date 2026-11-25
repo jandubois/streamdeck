@@ -51,22 +51,24 @@ The plugin icon PNGs in `imgs/plugin/` are rendered from `marketplace.svg` (Stre
 
 | File | Role |
 |---|---|
-| `src/music.ts` | All Music.app commands and queries, as AppleScript (and JXA for AppKit calls) run via `osascript` |
-| `src/system.ts` | System volume (AppleScript), display brightness and appearance (Swift helper), light/dark toggle (System Events) |
+| `src/music.ts` | All Music.app commands and queries, as AppleScript (and JXA for AppKit calls); the polled state query runs in the native helper, everything else via `osascript` |
+| `src/system.ts` | System volume (read via the native helper, changed via AppleScript), display brightness and appearance (native helper), light/dark toggle (System Events) |
+| `src/native-helper.ts` | Runs the native helper as a long-lived process and matches its line-by-line JSON responses to requests |
 | `src/poller.ts` | Polls a state once per second and shares it with all visible actions; stops when none are visible |
 | `src/now-playing.ts` | The Music.app poller, plus artwork fetching (only when the track changes, scaled to 144 px with `sips`) |
 | `src/dial-adjuster.ts` | Makes dials respond instantly: shows the target value while the change runs, until a fresh poll confirms it |
 | `src/accumulator.ts` | Coalesces fast dial ticks into one command while the previous one is still running |
 | `src/marquee.ts` | Frames for scrolling long titles |
 | `src/actions/polled-action.ts` | Base class: subscribes visible actions to a poller; resends only changed images and touch strip items |
-| `native/display-brightness.swift` | Reads/sets main display brightness via private DisplayServices; also reports light/dark mode |
+| `native/macos-helper.swift` | Long-lived helper: output volume (CoreAudio), main display brightness (private DisplayServices) and light/dark mode, and cached compiled AppleScripts |
 
 Design decisions worth knowing:
 
 - **A custom plugin rather than Stream Deck's built-in media keys**: the media keys control whatever app is "Now Playing", not specifically Music.app, and can't show state.
 - **Folders, not profiles**: the Music controls are a folder in the Default Profile (like Apps, Links, …), so other folders can be added the same way later. Plugins can't switch to user profiles anyway.
 - **Dials 1 and 2 are plugin actions everywhere**: a dial's touch strip can only be drawn by the action on it, so showing the brightness/volume level required replacing Stream Deck's built-in dials.
-- **Polling, once per second**: changes made outside the Stream Deck (keyboard, Control Center) show up within ~1 s. A resident helper with change notifications would make that ~0.1 s, but was judged not worth the complexity; turning a dial is instant regardless (see `dial-adjuster.ts`).
+- **Polling, once per second**: changes made outside the Stream Deck (keyboard, Control Center) show up within ~1 s. Change notifications would make that ~0.1 s, but were judged not worth the complexity; turning a dial is instant regardless (see `dial-adjuster.ts`).
+- **Polls go to a long-lived native helper, not a new process per poll**: every `osascript` process registers and unregisters as a WindowServer client, and polling Music.app and the volume that way churned through ~170,000 clients a day. WindowServer once exited after exceeding its memory limit (taking the whole login session with it) while this churn had been running for 9 days; the link is suspected, not proven. There are two helper processes, one for Music.app and one for volume/brightness, so a Music.app that is slow to answer can't stall the system dials. Commands (key presses, dial turns) still run `osascript`, since they happen only on user action.
 - **The Music.app folder icon is converted from the installed app at install time**, so Apple's artwork isn't a source file in this repo (it does end up in `snapshot/`).
 
 ### Pitfalls found along the way
@@ -88,7 +90,7 @@ Design decisions worth knowing:
 
 - Star-rating dial, "dislike" key, or a key that plays a specific playlist.
 - Scrolling the artist line too (only the title scrolls).
-- Near-instant display of outside changes via a resident helper (see design decisions).
+- Near-instant display of outside changes via change notifications in the native helper (see design decisions).
 - Renaming the plugin (it's called "Music" but also provides the brightness/volume dials).
 - Controlling non-Apple external monitors would need DDC (e.g. DisplayBuddy, for which a license exists); DisplayServices only covers Apple displays.
 
@@ -96,7 +98,7 @@ Design decisions worth knowing:
 
 Dials 1 and 2 on every page and folder are the plugin's **Display Brightness** and **System Volume** dials. Their touch strips show the current level, updated once per second, so changes made with the keyboard show up too.
 
-- **Brightness**: rotate to change the main display's brightness by 2% per tick; the icon is a sun or moon for light or dark mode, and push or tap switches between them (asks once for permission to control System Events). macOS has no public API for reading display brightness, so `native/display-brightness.swift` uses the private DisplayServices framework (works for Apple displays such as the Studio Display). `npm run build` compiles it into the plugin's `bin/`, which needs the Xcode command line tools.
+- **Brightness**: rotate to change the main display's brightness by 2% per tick; the icon is a sun or moon for light or dark mode, and push or tap switches between them (asks once for permission to control System Events). macOS has no public API for reading display brightness, so `native/macos-helper.swift` uses the private DisplayServices framework (works for Apple displays such as the Studio Display). `npm run build` compiles it into the plugin's `bin/`, which needs the Xcode command line tools.
 - **System Volume**: rotate to change the output volume by 2% per tick; push or tap toggles mute.
 
 ## Installing into the profile

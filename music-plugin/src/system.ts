@@ -1,28 +1,28 @@
 import streamDeck from "@elgato/streamdeck";
 import { execFile } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
-import { type BrightnessState, parseBrightness, parseVolume, VOLUME_SEPARATOR, type VolumeState } from "./levels.js";
+import { type BrightnessState, parseBrightness, parseVolume, type VolumeState } from "./levels.js";
+import { HelperProcess, MACOS_HELPER } from "./native-helper.js";
 import { Poller } from "./poller.js";
 
 const execFileAsync = promisify(execFile);
 
 const logError = (message: string) => streamDeck.logger.error(message);
 
-/** Native helper built from native/display-brightness.swift into the plugin's bin/ folder, next to plugin.js. */
-const BRIGHTNESS_HELPER = fileURLToPath(new URL("./display-brightness", import.meta.url));
+/**
+ * Reads volume and brightness. Separate from the Music.app helper, so a Music.app that is
+ * slow to answer AppleScript doesn't hold up these dials.
+ */
+const systemHelper = new HelperProcess(MACOS_HELPER);
 
 async function runAppleScript(script: string): Promise<string> {
 	const { stdout } = await execFileAsync("osascript", ["-e", script]);
 	return stdout;
 }
 
-const VOLUME_SCRIPT = `set s to get volume settings
-return (output volume of s as text) & "${VOLUME_SEPARATOR}" & (output muted of s as text)`;
-
 export async function getVolume(): Promise<VolumeState> {
-	return parseVolume(await runAppleScript(VOLUME_SCRIPT));
+	return parseVolume(await systemHelper.request({ command: "volume" }));
 }
 
 export async function changeVolumeBy(amount: number): Promise<void> {
@@ -44,12 +44,11 @@ export async function toggleDarkMode(): Promise<void> {
 }
 
 export async function getBrightness(): Promise<BrightnessState> {
-	const { stdout } = await execFileAsync(BRIGHTNESS_HELPER);
-	return parseBrightness(stdout);
+	return parseBrightness(await systemHelper.request({ command: "brightness" }));
 }
 
 export async function changeBrightnessBy(amount: number): Promise<void> {
-	await execFileAsync(BRIGHTNESS_HELPER, ["change", String(amount)]);
+	await systemHelper.request({ command: "change-brightness", amount });
 }
 
 /** System output volume, shared by all System Volume dials. */
