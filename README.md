@@ -51,8 +51,8 @@ The plugin icon PNGs in `imgs/plugin/` are rendered from `marketplace.svg` (Stre
 
 | File | Role |
 |---|---|
-| `src/music.ts` | All Music.app commands and queries, as AppleScript (and JXA for AppKit calls); the polled state query runs in the native helper, everything else via `osascript` |
-| `src/system.ts` | System volume (read via the native helper, changed via AppleScript), display brightness and appearance (native helper), light/dark toggle (System Events) |
+| `src/music.ts` | All Music.app commands and queries, as AppleScript (and JXA for AppKit calls); AppleScript runs in the native helper, JXA via `osascript` |
+| `src/system.ts` | System volume, display brightness and appearance, light/dark toggle (System Events), all through the native helper |
 | `src/native-helper.ts` | Runs the native helper as a long-lived process and matches its line-by-line JSON responses to requests |
 | `src/poller.ts` | Polls a state once per second and shares it with all visible actions; stops when none are visible |
 | `src/now-playing.ts` | The Music.app poller, plus artwork fetching (only when the track changes, scaled to 144 px with `sips`) |
@@ -60,7 +60,7 @@ The plugin icon PNGs in `imgs/plugin/` are rendered from `marketplace.svg` (Stre
 | `src/accumulator.ts` | Coalesces fast dial ticks into one command while the previous one is still running |
 | `src/marquee.ts` | Frames for scrolling long titles |
 | `src/actions/polled-action.ts` | Base class: subscribes visible actions to a poller; resends only changed images and touch strip items |
-| `native/macos-helper.swift` | Long-lived helper: output volume (CoreAudio), main display brightness (private DisplayServices) and light/dark mode, and cached compiled AppleScripts |
+| `native/macos-helper.swift` | Long-lived helper: output volume and mute (CoreAudio), main display brightness (private DisplayServices) and light/dark mode, and cached compiled AppleScripts with arguments |
 
 Design decisions worth knowing:
 
@@ -68,7 +68,7 @@ Design decisions worth knowing:
 - **Folders, not profiles**: the Music controls are a folder in the Default Profile (like Apps, Links, …), so other folders can be added the same way later. Plugins can't switch to user profiles anyway.
 - **Dials 1 and 2 are plugin actions everywhere**: a dial's touch strip can only be drawn by the action on it, so showing the brightness/volume level required replacing Stream Deck's built-in dials.
 - **Polling, once per second**: changes made outside the Stream Deck (keyboard, Control Center) show up within ~1 s. Change notifications would make that ~0.1 s, but were judged not worth the complexity; turning a dial is instant regardless (see `dial-adjuster.ts`).
-- **Polls go to a long-lived native helper, not a new process per poll**: every `osascript` process registers and unregisters as a WindowServer client, and polling Music.app and the volume that way churned through ~170,000 clients a day. WindowServer once exited after exceeding its memory limit (taking the whole login session with it) while this churn had been running for 9 days; the link is suspected, not proven. There are two helper processes, one for Music.app and one for volume/brightness, so a Music.app that is slow to answer can't stall the system dials. Commands (key presses, dial turns) still run `osascript`, since they happen only on user action.
+- **Polls and commands go to a long-lived native helper, not a new process each**: every `osascript` process registers and unregisters as a WindowServer client, and polling Music.app and the volume that way churned through ~170,000 clients a day. WindowServer once exited after exceeding its memory limit (taking the whole login session with it) while this churn had been running for 9 days; the link is suspected, not proven. There are two helper processes, one for Music.app and one for volume/brightness, so a Music.app that is slow to answer can't stall the system dials. It also makes dial turns faster: a helper request takes milliseconds, an `osascript` process ~170 ms. Only the JXA scripts (title width, hiding Music.app) still run `osascript`; they run once per track change or key press.
 - **The Music.app folder icon is converted from the installed app at install time**, so Apple's artwork isn't a source file in this repo (it does end up in `snapshot/`).
 
 ### Pitfalls found along the way

@@ -12,9 +12,18 @@ const execFileAsync = promisify(execFile);
 /** Size (px) artwork is scaled to; matches a Stream Deck key at 2x resolution. */
 const ARTWORK_SIZE = 144;
 
+/**
+ * Runs all Music.app AppleScript, so neither the once-per-second state query nor a command
+ * spawns a process. JXA scripts still go through osascript, which the helper can't run.
+ */
+const musicHelper = new HelperProcess(MACOS_HELPER);
+
+/**
+ * Runs an AppleScript in the Music helper. The helper caches each distinct script compiled,
+ * so values go in `args`, which reach the script's run handler as `argv`.
+ */
 async function runAppleScript(script: string, ...args: string[]): Promise<string> {
-	const { stdout } = await execFileAsync("osascript", ["-e", script, ...args]);
-	return stdout;
+	return musicHelper.request({ command: "applescript", script, arguments: args });
 }
 
 /**
@@ -22,11 +31,13 @@ async function runAppleScript(script: string, ...args: string[]): Promise<string
  * is closed should not launch it, except for play/pause and "show Music".
  */
 function whenRunning(body: string): string {
-	return `if application "Music" is running then
-	tell application "Music"
-		${body}
-	end tell
-end if`;
+	return `on run argv
+	if application "Music" is running then
+		tell application "Music"
+			${body}
+		end tell
+	end if
+end run`;
 }
 
 const STATE_SCRIPT = `if application "Music" is not running then return "${NOT_RUNNING}"
@@ -47,11 +58,8 @@ end tell
 set AppleScript's text item delimiters to sep
 return fields as text`;
 
-/** Runs the once-per-second state query without spawning a process each time. */
-const musicHelper = new HelperProcess(MACOS_HELPER);
-
 export async function getState(): Promise<PlayerState> {
-	return parseState(await musicHelper.request({ command: "applescript", script: STATE_SCRIPT }));
+	return parseState(await runAppleScript(STATE_SCRIPT));
 }
 
 const ARTWORK_SCRIPT = `on run argv
@@ -152,12 +160,18 @@ export async function toggleFavorite(): Promise<void> {
 	await runAppleScript(whenRunning("set favorited of current track to not (favorited of current track)"));
 }
 
+const SEEK_SCRIPT = whenRunning("set player position to (player position + (item 1 of argv as integer))");
+
+/** Moves the playback position by a whole number of seconds. */
 export async function seekBy(seconds: number): Promise<void> {
-	await runAppleScript(whenRunning(`set player position to (player position + (${seconds}))`));
+	await runAppleScript(SEEK_SCRIPT, String(seconds));
 }
 
+const CHANGE_VOLUME_SCRIPT = whenRunning("set sound volume to (sound volume + (item 1 of argv as integer))");
+
+/** Changes Music.app's volume by a whole number of percent. */
 export async function changeVolumeBy(amount: number): Promise<void> {
-	await runAppleScript(whenRunning(`set sound volume to (sound volume + (${amount}))`));
+	await runAppleScript(CHANGE_VOLUME_SCRIPT, String(amount));
 }
 
 /** Volume to restore when unmuting; set when muting. */

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { parseVolume } from "../src/levels.js";
 import { HelperProcess } from "../src/native-helper.js";
 
 /** The helper as built by `npm run build:native`, which `npm test` runs first. */
@@ -17,6 +18,33 @@ describe("HelperProcess with the macOS helper", () => {
 		assert.match(await helper.request({ command: "volume" }), /^(\d+|missing value),(true|false)$/);
 	});
 
+	it("changes the volume by an amount, replying with the new state", async () => {
+		const before = parseVolume(await helper.request({ command: "volume" }));
+		// A zero change exercises the request without altering the volume.
+		const after = parseVolume(await helper.request({ command: "change-volume", amount: 0 }));
+		assert.equal(after.volume, before.volume);
+	});
+
+	it("toggles mute, replying with the new state", async () => {
+		const before = parseVolume(await helper.request({ command: "volume" }));
+		const toggled = parseVolume(await helper.request({ command: "toggle-mute" }));
+		const restored = parseVolume(await helper.request({ command: "toggle-mute" }));
+		assert.equal(toggled.muted, !before.muted);
+		assert.equal(restored.muted, before.muted);
+	});
+
+	it("unmutes when changing the volume, like the volume keys", async () => {
+		const before = parseVolume(await helper.request({ command: "volume" }));
+		if (!before.muted) {
+			await helper.request({ command: "toggle-mute" });
+		}
+		const changed = parseVolume(await helper.request({ command: "change-volume", amount: 0 }));
+		if (before.muted) {
+			await helper.request({ command: "toggle-mute" });
+		}
+		assert.equal(changed.muted, false);
+	});
+
 	it("reads the display brightness and appearance", async () => {
 		assert.match(await helper.request({ command: "brightness" }), /^\d+ (light|dark)$/);
 	});
@@ -28,6 +56,21 @@ describe("HelperProcess with the macOS helper", () => {
 
 	it("returns AppleScript results, keeping line breaks", async () => {
 		assert.equal(await helper.request(applescript('return "one" & linefeed & "two"')), "one\ntwo");
+	});
+
+	it("passes arguments to the AppleScript's run handler", async () => {
+		const script = 'on run argv\nreturn ((count of argv) as text) & ":" & (item 2 of argv)\nend run';
+		assert.equal(await helper.request({ ...applescript(script), arguments: ["a", "b c\nd"] }), "2:b c\nd");
+	});
+
+	it("runs scripts without a run handler when given arguments", async () => {
+		assert.equal(await helper.request({ ...applescript('return "implicit"'), arguments: [] }), "implicit");
+	});
+
+	it("reuses a compiled script with different arguments", async () => {
+		const script = "on run argv\nreturn ((item 1 of argv as integer) + 1) as text\nend run";
+		assert.equal(await helper.request({ ...applescript(script), arguments: ["-5"] }), "-4");
+		assert.equal(await helper.request({ ...applescript(script), arguments: ["9"] }), "10");
 	});
 
 	it("rejects with the error of a failing AppleScript", async () => {

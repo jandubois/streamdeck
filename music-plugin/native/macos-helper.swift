@@ -1,8 +1,9 @@
-// Long-lived helper that answers the plugin's once-per-second state queries in-process.
+// Long-lived helper that runs the plugin's state queries and commands in-process.
 //
 // Each short-lived osascript process registers as a WindowServer client and unregisters on
 // exit, so polling by spawning osascript churns through ~170,000 WindowServer clients a day.
-// The plugin instead keeps this helper running and sends it requests.
+// The plugin instead keeps this helper running and sends it requests, which also makes dial
+// commands take milliseconds instead of the ~170 ms an osascript process needs.
 //
 // Protocol: one JSON request per line on stdin, answered in order by one JSON response per
 // line on stdout, either {"result": "<text>"} or {"error": "<message>"}. The helper exits
@@ -13,13 +14,20 @@
 //       "<output volume 0–100>,<muted true|false>" for the default output device, with
 //       "missing value" as volume when the device has no volume control (like AppleScript's
 //       "get volume settings")
+//   {"command": "change-volume", "amount": <n>}
+//       adds n (may be negative) to the output volume, clamped to 0–100, and unmutes (like
+//       AppleScript's "set volume output volume"), then replies as for "volume"
+//   {"command": "toggle-mute"}
+//       mutes or unmutes the default output device, then replies as for "volume"
 //   {"command": "brightness"}
 //       "<brightness 0–100> <light|dark>" for the main display and the system appearance
 //   {"command": "change-brightness", "amount": <n>}
 //       adds n (may be negative) to the brightness, clamped to 0–100, then replies as above
-//   {"command": "applescript", "script": "<source>"}
-//       runs the AppleScript and replies with its result as text; each distinct script is
-//       compiled once and cached
+//   {"command": "applescript", "script": "<source>", "arguments": ["<text>", ...]}
+//       runs the AppleScript and replies with its result as text; "arguments" (optional) are
+//       passed to the script's run handler as a list of text, like osascript's argv. Each
+//       distinct script is compiled once and cached, so values belong in "arguments", not in
+//       the script text.
 //
 // Brightness goes through the private DisplayServices framework, which is the only way to
 // read the current brightness of a display such as the Apple Studio Display; macOS has no
@@ -27,14 +35,17 @@
 import AudioToolbox
 import CoreAudio
 import CoreGraphics
+import CoreServices
 import Foundation
 
 struct Request: Decodable {
 	let command: String
-	/// Brightness change in percent, for "change-brightness".
+	/// Change in percent, for "change-brightness" and "change-volume".
 	let amount: Double?
 	/// AppleScript source, for "applescript".
 	let script: String?
+	/// Arguments for the AppleScript's run handler, for "applescript".
+	let arguments: [String]?
 }
 
 struct Response: Encodable {
@@ -67,8 +78,17 @@ func readProperty<T: BitwiseCopyable>(_ object: AudioObjectID, _ address: AudioO
 	return value
 }
 
-func readVolume() throws -> String {
-	let device = try readProperty(
+func writeProperty<T: BitwiseCopyable>(_ object: AudioObjectID, _ address: AudioObjectPropertyAddress, _ value: T) throws {
+	var address = address
+	var value = value
+	let status = AudioObjectSetPropertyData(object, &address, 0, nil, UInt32(MemoryLayout<T>.size), &value)
+	if status != noErr {
+		throw HelperError(message: "setting audio property \(address.mSelector) failed with status \(status)")
+	}
+}
+
+func defaultOutputDevice() throws -> AudioObjectID {
+	try readProperty(
 		AudioObjectID(kAudioObjectSystemObject),
 		AudioObjectPropertyAddress(
 			mSelector: kAudioHardwarePropertyDefaultOutputDevice,
@@ -77,6 +97,16 @@ func readVolume() throws -> String {
 		),
 		initial: AudioObjectID(kAudioObjectUnknown)
 	)
+}
+
+/// The output device's mute property, or nil when the device can't be muted.
+func muteProperty(_ device: AudioObjectID) -> AudioObjectPropertyAddress? {
+	var address = outputProperty(kAudioDevicePropertyMute)
+	return AudioObjectHasProperty(device, &address) ? address : nil
+}
+
+func readVolume() throws -> String {
+	let device = try defaultOutputDevice()
 
 	var volume = "missing value"
 	var volumeAddress = outputProperty(kAudioHardwareServiceDeviceProperty_VirtualMainVolume)
@@ -86,12 +116,36 @@ func readVolume() throws -> String {
 	}
 
 	var muted = false
-	var muteAddress = outputProperty(kAudioDevicePropertyMute)
-	if AudioObjectHasProperty(device, &muteAddress) {
+	if let muteAddress = muteProperty(device) {
 		muted = try readProperty(device, muteAddress, initial: UInt32(0)) != 0
 	}
 
 	return "\(volume),\(muted)"
+}
+
+func changeVolume(by delta: Double) throws -> String {
+	let device = try defaultOutputDevice()
+	var volumeAddress = outputProperty(kAudioHardwareServiceDeviceProperty_VirtualMainVolume)
+	guard AudioObjectHasProperty(device, &volumeAddress) else {
+		throw HelperError(message: "the output device has no volume control")
+	}
+	let current = Double(try readProperty(device, volumeAddress, initial: Float32(0))) * 100
+	let target = min(100, max(0, current.rounded() + delta))
+	try writeProperty(device, volumeAddress, Float32(target / 100))
+	if let muteAddress = muteProperty(device) {
+		try writeProperty(device, muteAddress, UInt32(0))
+	}
+	return try readVolume()
+}
+
+func toggleMute() throws -> String {
+	let device = try defaultOutputDevice()
+	guard let muteAddress = muteProperty(device) else {
+		throw HelperError(message: "the output device can't be muted")
+	}
+	let muted = try readProperty(device, muteAddress, initial: UInt32(0)) != 0
+	try writeProperty(device, muteAddress, UInt32(muted ? 0 : 1))
+	return try readVolume()
 }
 
 // MARK: Brightness
@@ -163,7 +217,25 @@ func appleScriptError(_ info: NSDictionary?) -> HelperError {
 	HelperError(message: info?[NSAppleScript.errorMessage] as? String ?? "unknown AppleScript error")
 }
 
-func runAppleScript(_ source: String) throws -> String {
+/// An "open application" event carrying the arguments as its direct parameter, which is how
+/// osascript passes argv to a script's run handler.
+func runEvent(arguments: [String]) -> NSAppleEventDescriptor {
+	let event = NSAppleEventDescriptor(
+		eventClass: AEEventClass(kCoreEventClass),
+		eventID: AEEventID(kAEOpenApplication),
+		targetDescriptor: nil,
+		returnID: AEReturnID(kAutoGenerateReturnID),
+		transactionID: AETransactionID(kAnyTransactionID)
+	)
+	let list = NSAppleEventDescriptor.list()
+	for (index, argument) in arguments.enumerated() {
+		list.insert(NSAppleEventDescriptor(string: argument), at: index + 1)
+	}
+	event.setParam(list, forKeyword: AEKeyword(keyDirectObject))
+	return event
+}
+
+func runAppleScript(_ source: String, arguments: [String]?) throws -> String {
 	var errorInfo: NSDictionary?
 	let script: NSAppleScript
 	if let cached = compiledScripts[source] {
@@ -178,7 +250,12 @@ func runAppleScript(_ source: String) throws -> String {
 		compiledScripts[source] = created
 		script = created
 	}
-	let result = script.executeAndReturnError(&errorInfo)
+	let result =
+		if let arguments {
+			script.executeAppleEvent(runEvent(arguments: arguments), error: &errorInfo)
+		} else {
+			script.executeAndReturnError(&errorInfo)
+		}
 	if errorInfo != nil {
 		throw appleScriptError(errorInfo)
 	}
@@ -197,6 +274,13 @@ func handle(_ line: String) throws -> String {
 	switch request.command {
 	case "volume":
 		return try readVolume()
+	case "change-volume":
+		guard let amount = request.amount else {
+			throw HelperError(message: "change-volume needs an amount")
+		}
+		return try changeVolume(by: amount)
+	case "toggle-mute":
+		return try toggleMute()
 	case "brightness":
 		return try brightnessState()
 	case "change-brightness":
@@ -208,7 +292,7 @@ func handle(_ line: String) throws -> String {
 		guard let script = request.script else {
 			throw HelperError(message: "applescript needs a script")
 		}
-		return try runAppleScript(script)
+		return try runAppleScript(script, arguments: request.arguments)
 	default:
 		throw HelperError(message: "unknown command \(request.command)")
 	}

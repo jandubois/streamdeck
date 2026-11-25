@@ -8,9 +8,11 @@ export const MACOS_HELPER = fileURLToPath(new URL("./macos-helper", import.meta.
 /** A request understood by native/macos-helper.swift. */
 export type HelperRequest =
 	| { command: "volume" }
+	| { command: "change-volume"; amount: number }
+	| { command: "toggle-mute" }
 	| { command: "brightness" }
 	| { command: "change-brightness"; amount: number }
-	| { command: "applescript"; script: string };
+	| { command: "applescript"; script: string; arguments?: string[] };
 
 type PendingRequest = {
 	resolve: (result: string) => void;
@@ -20,8 +22,8 @@ type PendingRequest = {
 /**
  * A long-lived native helper process that answers one JSON request per line with one JSON
  * response per line, in order. Keeping one process running avoids spawning a new process
- * for every poll. The helper starts on the first request, and again on the next request
- * after it exits.
+ * for every poll and command. The helper starts on the first request, and again on the
+ * next request after it exits.
  */
 export class HelperProcess {
 	private child: ChildProcessWithoutNullStreams | undefined;
