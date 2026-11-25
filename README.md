@@ -58,7 +58,7 @@ The plugin icon PNGs in `imgs/plugin/` are rendered from `marketplace.svg` (Stre
 | `src/native-helper.ts` | Runs the native helper as a long-lived process and matches its line-by-line JSON responses to requests |
 | `src/poller.ts` | Polls a state once per second and shares it with all visible actions; stops when none are visible |
 | `src/now-playing.ts` | The Music.app poller, plus artwork fetching (only when the track changes, scaled to 144 px with `sips`) |
-| `src/dial-acceleration.ts` | Scales dial ticks by turning speed, measured as same-direction ticks in the last 250 ms |
+| `src/dial-acceleration.ts` | Scales dial ticks by turning speed, measured as ticks per rotate event (Stream Deck sends one about every 120 ms) |
 | `src/dial-adjuster.ts` | Makes dials respond instantly: shows the target value while the change runs, until a fresh poll confirms it |
 | `src/accumulator.ts` | Coalesces fast dial ticks into one command while the previous one is still running |
 | `src/marquee.ts` | Frames for scrolling long titles |

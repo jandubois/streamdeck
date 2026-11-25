@@ -1,6 +1,6 @@
 import { action, type Action, type DialDownEvent, type DialRotateEvent, type TouchTapEvent } from "@elgato/streamdeck";
 
-import { DialAcceleration } from "../dial-acceleration.js";
+import { acceleratedSteps } from "../dial-acceleration.js";
 import type { BrightnessState, VolumeState } from "../levels.js";
 import {
 	changeBrightnessBy,
@@ -18,7 +18,6 @@ import { PolledAction, type Settings } from "./polled-action.js";
 export class SystemVolumeDialAction extends PolledAction<VolumeState> {
 	protected readonly poller = systemVolume;
 	private readonly volume = levelAdjuster(systemVolume, (state) => state.volume, changeVolumeBy);
-	private readonly acceleration = new DialAcceleration();
 
 	protected override render(action: Action<Settings>, state: VolumeState): void {
 		this.showFeedback(
@@ -33,7 +32,7 @@ export class SystemVolumeDialAction extends PolledAction<VolumeState> {
 	}
 
 	override onDialRotate(ev: DialRotateEvent<Settings>): void {
-		this.volume.adjust(this.acceleration.steps(ev.payload.ticks) * LEVEL_PER_TICK);
+		this.volume.adjust(acceleratedSteps(ev.payload.ticks) * LEVEL_PER_TICK);
 	}
 
 	override onDialDown(ev: DialDownEvent<Settings>): Promise<void> {
@@ -53,7 +52,6 @@ export class SystemVolumeDialAction extends PolledAction<VolumeState> {
 export class BrightnessDialAction extends PolledAction<BrightnessState> {
 	protected readonly poller = displayBrightness;
 	private readonly brightness = levelAdjuster(displayBrightness, (state) => state.brightness, changeBrightnessBy);
-	private readonly acceleration = new DialAcceleration();
 
 	protected override render(action: Action<Settings>, state: BrightnessState): void {
 		const icon = state.dark ? "appearance-dark" : "appearance-light";
@@ -61,7 +59,7 @@ export class BrightnessDialAction extends PolledAction<BrightnessState> {
 	}
 
 	override onDialRotate(ev: DialRotateEvent<Settings>): void {
-		this.brightness.adjust(this.acceleration.steps(ev.payload.ticks) * LEVEL_PER_TICK);
+		this.brightness.adjust(acceleratedSteps(ev.payload.ticks) * LEVEL_PER_TICK);
 	}
 
 	override onDialDown(ev: DialDownEvent<Settings>): Promise<void> {
