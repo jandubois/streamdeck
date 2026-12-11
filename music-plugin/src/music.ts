@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { promisify } from "node:util";
 
 import { HelperProcess, MACOS_HELPER } from "./native-helper.js";
@@ -169,9 +170,20 @@ export async function seekBy(seconds: number): Promise<void> {
 
 const CHANGE_VOLUME_SCRIPT = whenRunning("set sound volume to (sound volume + (item 1 of argv as integer))");
 
-/** Changes Music.app's volume by a whole number of percent. */
+/**
+ * Music.app ignores a volume change that arrives within about 100 ms of the previous one,
+ * so back-to-back changes from a fast dial spin would be lost. Measured: 90 ms gaps dropped
+ * changes, 100 ms gaps did not.
+ */
+const VOLUME_CHANGE_INTERVAL_MS = 150;
+
+/**
+ * Changes Music.app's volume by a whole number of percent. Resolves only once Music.app will
+ * accept the next change; the dial accumulates ticks meanwhile and sends them as one change.
+ */
 export async function changeVolumeBy(amount: number): Promise<void> {
 	await runAppleScript(CHANGE_VOLUME_SCRIPT, String(amount));
+	await sleep(VOLUME_CHANGE_INTERVAL_MS);
 }
 
 /** Volume to restore when unmuting; set when muting. */
