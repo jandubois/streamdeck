@@ -80,6 +80,7 @@ Design decisions worth knowing:
 - **New plugins are only discovered when the Stream Deck app starts**; restart the app after the first `npm run link`.
 - **Profiles must only be edited while Stream Deck is quit**; it keeps them in memory and overwrites the files.
 - **Music.app rejects `set mute to true`** (error 9038 on macOS 26), hence muting via volume 0.
+- **Music.app ignores a volume change that arrives within ~100 ms of the previous one**, so a fast spin of the Music volume dial lost steps and jumped back on release. `changeVolumeBy` waits 150 ms after each change while the accumulator collects ticks. The system volume dial doesn't need this; it writes CoreAudio directly.
 - **The touch strip strips leading whitespace from text**, which froze the marquee while the separator's spaces scrolled by; frames starting with whitespace get an invisible word joiner (U+2060) in front.
 - **Touch strip text can't be measured by the layout engine**; `music.ts` measures titles with `NSString.sizeWithAttributes` in the system font (via JXA) to decide whether to scroll.
 - **Text passed to `osascript` after `-e`** needs a `--` first, or a title starting with `-` is parsed as an option.
